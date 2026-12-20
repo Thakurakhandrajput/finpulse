@@ -586,8 +586,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const signInWithGoogle = async () => {
     const provider = new GoogleAuthProvider();
+    const cred = await signInWithPopup(auth, provider);
+    const displayName = cred.user.displayName || "FinPulse Investor";
+    const cleanHandle =
+      displayName
+        .toLowerCase()
+        .replace(/[^a-z0-9_]/g, "")
+        .slice(0, 20) || "investor";
+    const fallbackProfile: UserProfile = {
+      id: cred.user.uid,
+      name: displayName,
+      handle: `${cleanHandle}_${cred.user.uid.slice(0, 4).toLowerCase()}`,
+      email: cred.user.email || "",
+      bio: "Tracking Indian & Global Equities and Crypto.",
+      avatarColor:
+        AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)],
+      joinedAt: new Date().toISOString(),
+      watchlist: ["bitcoin", "reliance", "nvda"],
+    };
+
     try {
-      const cred = await signInWithPopup(auth, provider);
+      await cred.user.getIdToken(true);
       const snap = await getDoc(doc(db, "users", cred.user.uid));
       if (snap.exists()) {
         const loaded = {
@@ -597,45 +616,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setUser(loaded);
         saveLocalUser(loaded);
       } else {
-        const displayName = cred.user.displayName || "FinPulse Investor";
-        const cleanHandle =
-          displayName
-            .toLowerCase()
-            .replace(/[^a-z0-9_]/g, "")
-            .slice(0, 20) || "investor";
-        const profile: UserProfile = {
-          id: cred.user.uid,
-          name: displayName,
-          handle: `${cleanHandle}_${cred.user.uid.slice(0, 4).toLowerCase()}`,
-          email: cred.user.email || "",
-          bio: "Tracking Indian & Global Equities and Crypto.",
-          avatarColor:
-            AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)],
-          joinedAt: new Date().toISOString(),
-          watchlist: ["bitcoin", "reliance", "nvda"],
-        };
-        await setDoc(doc(db, "users", cred.user.uid), toFirestoreUser(profile));
-        setUser(profile);
-        saveLocalUser(profile);
-      }
-      setAuthModalOpen(false);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "";
-      if (
-        msg.includes("configuration-not-found") ||
-        msg.includes("operation-not-allowed")
-      ) {
-        throw new Error(
-          "Enable Google Sign-In in Firebase Console → Authentication → Sign-in method (or use Email/Password above)."
+        await setDoc(
+          doc(db, "users", cred.user.uid),
+          toFirestoreUser(fallbackProfile)
         );
+        setUser(fallbackProfile);
+        saveLocalUser(fallbackProfile);
       }
-      if (msg.includes("unauthorized-domain")) {
-        throw new Error(
-          "Add finpulse.webglut.me to Firebase Console → Authentication → Settings → Authorized domains."
-        );
-      }
-      throw err;
+    } catch {
+      // Even if Firestore write fails, keep the authenticated Google user signed in
+      setUser(fallbackProfile);
+      saveLocalUser(fallbackProfile);
     }
+    setAuthModalOpen(false);
   };
 
   const updateProfile = async (updates: Partial<UserProfile>) => {
