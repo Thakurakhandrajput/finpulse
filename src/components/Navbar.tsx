@@ -254,7 +254,7 @@ export function Navbar() {
             <Link
               key={item.href}
               href={item.href}
-              className={`flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl text-[11px] font-semibold transition-colors min-w-[56px] ${
+              className={`flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl text-[11px] font-semibold transition-all active:scale-95 min-w-[56px] ${
                 active
                   ? "text-blue-600 bg-blue-50/80"
                   : "text-slate-500 active:bg-slate-100"

@@ -5,6 +5,7 @@ import "./globals.css";
 import { AppProvider } from "@/context/AppContext";
 import { Navbar } from "@/components/Navbar";
 import { AuthModal } from "@/components/AuthModal";
+import { PageTransition } from "@/components/PageTransition";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -39,7 +40,7 @@ export default function RootLayout({
           </Suspense>
           <main className="flex-1">
             <Suspense fallback={<div className="max-w-7xl mx-auto p-8 text-sm text-slate-400">Loading markets...</div>}>
-              {children}
+              <PageTransition>{children}</PageTransition>
             </Suspense>
           </main>
           <footer className="border-t border-slate-200 bg-white mt-12 py-6 px-4 sm:px-6">
