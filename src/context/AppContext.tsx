@@ -8,10 +8,11 @@ import React, {
   useState,
 } from "react";
 import {
+  GoogleAuthProvider,
   createUserWithEmailAndPassword,
   onAuthStateChanged,
-  signInAnonymously,
   signInWithEmailAndPassword,
+  signInWithPopup,
   signOut as fbSignOut,
 } from "firebase/auth";
 import {
@@ -297,7 +298,7 @@ interface AppContextValue {
     bio: string;
   }) => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
-  signInDemo: () => Promise<void>;
+  signInWithGoogle: () => Promise<void>;
   updateProfile: (updates: Partial<UserProfile>) => Promise<void>;
   signOut: () => Promise<void>;
   toggleWatchlist: (assetId: string) => Promise<void>;
@@ -583,31 +584,58 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const signInDemo = async () => {
-    const fallbackDemo: UserProfile = {
-      id: `demo-${Date.now()}`,
-      name: "Vikram Aditya",
-      handle: "vikram_markets",
-      email: "vikram@finpulse.in",
-      bio: "Tracking Nifty 50, US Tech & Bitcoin cycles.",
-      avatarColor: "#2563eb",
-      joinedAt: new Date().toISOString(),
-      watchlist: ["bitcoin", "reliance", "nvda"],
-    };
+  const signInWithGoogle = async () => {
+    const provider = new GoogleAuthProvider();
     try {
-      const cred = await signInAnonymously(auth);
-      const profile: UserProfile = {
-        ...fallbackDemo,
-        id: cred.user.uid,
-      };
-      await setDoc(doc(db, "users", cred.user.uid), toFirestoreUser(profile));
-      setUser(profile);
-      saveLocalUser(profile);
-    } catch {
-      setUser(fallbackDemo);
-      saveLocalUser(fallbackDemo);
+      const cred = await signInWithPopup(auth, provider);
+      const snap = await getDoc(doc(db, "users", cred.user.uid));
+      if (snap.exists()) {
+        const loaded = {
+          ...(snap.data() as UserProfile),
+          email: cred.user.email || "",
+        };
+        setUser(loaded);
+        saveLocalUser(loaded);
+      } else {
+        const displayName = cred.user.displayName || "FinPulse Investor";
+        const cleanHandle =
+          displayName
+            .toLowerCase()
+            .replace(/[^a-z0-9_]/g, "")
+            .slice(0, 20) || "investor";
+        const profile: UserProfile = {
+          id: cred.user.uid,
+          name: displayName,
+          handle: `${cleanHandle}_${cred.user.uid.slice(0, 4).toLowerCase()}`,
+          email: cred.user.email || "",
+          bio: "Tracking Indian & Global Equities and Crypto.",
+          avatarColor:
+            AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)],
+          joinedAt: new Date().toISOString(),
+          watchlist: ["bitcoin", "reliance", "nvda"],
+        };
+        await setDoc(doc(db, "users", cred.user.uid), toFirestoreUser(profile));
+        setUser(profile);
+        saveLocalUser(profile);
+      }
+      setAuthModalOpen(false);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "";
+      if (
+        msg.includes("configuration-not-found") ||
+        msg.includes("operation-not-allowed")
+      ) {
+        throw new Error(
+          "Enable Google Sign-In in Firebase Console → Authentication → Sign-in method (or use Email/Password above)."
+        );
+      }
+      if (msg.includes("unauthorized-domain")) {
+        throw new Error(
+          "Add finpulse.webglut.me to Firebase Console → Authentication → Settings → Authorized domains."
+        );
+      }
+      throw err;
     }
-    setAuthModalOpen(false);
   };
 
   const updateProfile = async (updates: Partial<UserProfile>) => {
@@ -771,7 +799,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setAuthModalOpen,
         signUpWithEmail,
         signInWithEmail,
-        signInDemo,
+        signInWithGoogle,
         updateProfile,
         signOut,
         toggleWatchlist,
