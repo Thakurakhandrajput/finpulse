@@ -91,9 +91,9 @@ export function Navbar() {
 
   const navLinks = [
     { href: "/", label: "Markets", icon: Activity },
-    { href: "/#stocks", label: "Stocks", icon: TrendingUp },
-    { href: "/#crypto", label: "Crypto", icon: Bitcoin },
-    { href: "/#news", label: "News", icon: Newspaper },
+    { href: "/stocks", label: "Stocks", icon: TrendingUp },
+    { href: "/crypto", label: "Crypto", icon: Bitcoin },
+    { href: "/news", label: "News", icon: Newspaper },
     { href: "/profile", label: "Profile", icon: User },
   ];
 
