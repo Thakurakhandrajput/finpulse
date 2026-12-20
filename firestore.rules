@@ -37,6 +37,12 @@ service cloud.firestore {
     //   - likedBy: list of uids (required, [] on create, max 10000 items)
     //   - createdAt: timestamp or ISO-8601 string (required, immutable)
     //
+    // Collection: handles
+    // Document ID: {handle} (lowercase [a-z0-9_]{3,30})
+    // Fields:
+    //   - uid: string (required, must equal request.auth.uid)
+    //   - createdAt: timestamp or string (optional)
+    //
     // ===============================================================
 
     // ===============================================================
@@ -210,6 +216,18 @@ service cloud.firestore {
                        isValidComment(request.resource.data) &&
                        isValidLikeToggle();
       allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+
+    // Unique username handles: publicly readable for availability checks;
+    // immutable once claimed; owner-only delete
+    match /handles/{handle} {
+      allow read: if true;
+      allow create: if request.auth != null &&
+                       handle.matches("^[a-z0-9_]{3,30}$") &&
+                       request.resource.data.keys().hasOnly(['uid', 'createdAt']) &&
+                       request.resource.data.uid == request.auth.uid;
+      allow update: if false;
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
     }
 
     // Default deny all other paths

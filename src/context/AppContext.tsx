@@ -18,6 +18,7 @@ import {
 import {
   addDoc,
   collection,
+  deleteDoc,
   doc,
   getDoc,
   onSnapshot,
@@ -299,6 +300,7 @@ interface AppContextValue {
   }) => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
+  checkHandleAvailable: (handle: string) => Promise<boolean>;
   updateProfile: (updates: Partial<UserProfile>) => Promise<void>;
   signOut: () => Promise<void>;
   toggleWatchlist: (assetId: string) => Promise<void>;
@@ -337,6 +339,15 @@ function saveLocalUser(profile: UserProfile | null) {
   } catch {
     // ignore
   }
+}
+
+function normalizeHandle(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/^@/, "")
+    .replace(/[^a-z0-9_]/g, "")
+    .slice(0, 30);
 }
 
 function toFirestoreUser(p: UserProfile) {
@@ -496,6 +507,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(interval);
   }, [refreshAll]);
 
+  const checkHandleAvailable = async (rawHandle: string): Promise<boolean> => {
+    const clean = normalizeHandle(rawHandle);
+    if (clean.length < 3) return false;
+    if (user && user.handle === clean) return true;
+
+    const localAccounts = loadLocalAccounts();
+    if (localAccounts.some((a) => a.handle === clean && a.id !== user?.id)) {
+      return false;
+    }
+
+    try {
+      const snap = await getDoc(doc(db, "handles", clean));
+      if (!snap.exists()) return true;
+      const data = snap.data() as { uid?: string };
+      return Boolean(user && data.uid === user.id);
+    } catch {
+      return true;
+    }
+  };
+
   const signUpWithEmail = async (input: {
     name: string;
     handle: string;
@@ -503,18 +534,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     password: string;
     bio: string;
   }) => {
-    const cleanHandle = input.handle
-      .trim()
-      .toLowerCase()
-      .replace(/^@/, "")
-      .replace(/[^a-z0-9_]/g, "");
+    const cleanHandle = normalizeHandle(input.handle || input.name);
+    if (cleanHandle.length < 3) {
+      throw new Error(
+        "Username must be at least 3 characters (letters, numbers, _)."
+      );
+    }
+    const available = await checkHandleAvailable(cleanHandle);
+    if (!available) {
+      throw new Error(
+        `Username @${cleanHandle} is already taken. Please choose another.`
+      );
+    }
+
     const color =
       AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)];
 
     const baseProfile: UserProfile = {
       id: `local-${Date.now()}`,
       name: input.name.trim(),
-      handle: cleanHandle || "investor",
+      handle: cleanHandle,
       email: input.email.trim().toLowerCase(),
       bio: input.bio.trim() || "Retail investor tracking equities & crypto.",
       avatarColor: color,
@@ -529,13 +568,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         input.password
       );
       const profile = { ...baseProfile, id: cred.user.uid };
+      await setDoc(doc(db, "handles", cleanHandle), {
+        uid: cred.user.uid,
+        createdAt: new Date().toISOString(),
+      });
       await setDoc(doc(db, "users", cred.user.uid), toFirestoreUser(profile));
       setUser(profile);
       saveLocalUser(profile);
       setAuthModalOpen(false);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "";
-      // If Firebase Auth provider is not enabled yet, create local persistent account seamlessly
       if (
         msg.includes("configuration-not-found") ||
         msg.includes("operation-not-allowed")
@@ -633,16 +675,55 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const updateProfile = async (updates: Partial<UserProfile>) => {
     if (!user) return;
-    const next = { ...user, ...updates };
-    setUser(next);
-    saveLocalUser(next);
-    if (!user.id.startsWith("local-") && !user.id.startsWith("demo-")) {
-      try {
-        await updateDoc(doc(db, "users", user.id), updates);
-      } catch {
-        // ignore
+    let nextHandle = user.handle;
+    if (updates.handle !== undefined) {
+      nextHandle = normalizeHandle(updates.handle);
+      if (nextHandle.length < 3) {
+        throw new Error(
+          "Username must be at least 3 characters (letters, numbers, _)."
+        );
+      }
+      if (nextHandle !== user.handle) {
+        const available = await checkHandleAvailable(nextHandle);
+        if (!available) {
+          throw new Error(
+            `Username @${nextHandle} is already taken. Please choose another.`
+          );
+        }
       }
     }
+
+    const cleanUpdates: Partial<UserProfile> = {
+      ...updates,
+      ...(updates.handle !== undefined ? { handle: nextHandle } : {}),
+    };
+    const next = { ...user, ...cleanUpdates };
+
+    if (!user.id.startsWith("local-") && !user.id.startsWith("demo-")) {
+      if (nextHandle !== user.handle) {
+        await setDoc(doc(db, "handles", nextHandle), {
+          uid: user.id,
+          createdAt: new Date().toISOString(),
+        });
+        try {
+          await deleteDoc(doc(db, "handles", user.handle));
+        } catch {
+          // old handle may not have been registered
+        }
+      }
+      const { email: _e, ...firestoreUpdates } = cleanUpdates;
+      void _e;
+      await updateDoc(doc(db, "users", user.id), firestoreUpdates);
+    } else {
+      const accounts = loadLocalAccounts();
+      const updatedAccounts = accounts.map((a) =>
+        a.id === user.id ? { ...a, ...cleanUpdates } : a
+      );
+      localStorage.setItem(LOCAL_ACCOUNTS_KEY, JSON.stringify(updatedAccounts));
+    }
+
+    setUser(next);
+    saveLocalUser(next);
   };
 
   const signOut = async () => {
@@ -793,6 +874,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         signUpWithEmail,
         signInWithEmail,
         signInWithGoogle,
+        checkHandleAvailable,
         updateProfile,
         signOut,
         toggleWatchlist,
