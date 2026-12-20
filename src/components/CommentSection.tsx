@@ -185,10 +185,10 @@ export function CommentSection({ assetId, assetSymbol }: CommentSectionProps) {
                 <div className="flex items-center justify-between pl-9 mt-2">
                   <button
                     onClick={() => toggleLikeComment(c.id)}
-                    className={`inline-flex items-center gap-1 text-xs font-medium cursor-pointer transition-colors ${
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
                       liked
-                        ? "text-blue-600"
-                        : "text-slate-400 hover:text-slate-600"
+                        ? "text-blue-600 bg-blue-50"
+                        : "text-slate-500 hover:text-slate-700 hover:bg-slate-200/60"
                     }`}
                   >
                     <ThumbsUp className="w-3.5 h-3.5" />

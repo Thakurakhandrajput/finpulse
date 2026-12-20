@@ -62,10 +62,80 @@ const SEED_COMMENTS: AssetComment[] = [
     sentiment: "bullish",
     likes: 18,
     likedBy: [],
-    createdAt: "2026-12-20T15:30:00.000Z",
+    createdAt: "2026-12-20T16:10:00.000Z",
   },
   {
     id: "seed-c-2",
+    assetId: "bitcoin",
+    userId: "seed-2",
+    userName: "Priya Nair",
+    userHandle: "priya_macro",
+    avatarColor: "#7c3aed",
+    content:
+      "Funding rates look slightly heated on perpetuals; expecting a healthy pullback before next leg up.",
+    sentiment: "neutral",
+    likes: 9,
+    likedBy: [],
+    createdAt: "2026-12-20T15:20:00.000Z",
+  },
+  {
+    id: "seed-c-3",
+    assetId: "bitcoin",
+    userId: "seed-6",
+    userName: "Kabir Singh",
+    userHandle: "kabir_crypto",
+    avatarColor: "#0891b2",
+    content:
+      "Long-term holders are not selling at all. Exchange reserves are at multi-year lows.",
+    sentiment: "bullish",
+    likes: 27,
+    likedBy: [],
+    createdAt: "2026-12-20T14:05:00.000Z",
+  },
+  {
+    id: "seed-c-4",
+    assetId: "ethereum",
+    userId: "seed-13",
+    userName: "Siddharth Roy",
+    userHandle: "sid_web3",
+    avatarColor: "#6366f1",
+    content:
+      "L2 rollup activity and staking yields keep ETH fundamentals solid for Q1.",
+    sentiment: "bullish",
+    likes: 15,
+    likedBy: [],
+    createdAt: "2026-12-20T15:45:00.000Z",
+  },
+  {
+    id: "seed-c-5",
+    assetId: "solana",
+    userId: "seed-11",
+    userName: "Ishaan Rao",
+    userHandle: "ishaan_ai",
+    avatarColor: "#14b8a6",
+    content:
+      "DEX volumes on Solana have been outpacing expectations all week. Momentum looks strong.",
+    sentiment: "bullish",
+    likes: 21,
+    likedBy: [],
+    createdAt: "2026-12-20T15:10:00.000Z",
+  },
+  {
+    id: "seed-c-6",
+    assetId: "ripple",
+    userId: "seed-8",
+    userName: "Arjun Kapoor",
+    userHandle: "arjun_swing",
+    avatarColor: "#0ea5e9",
+    content:
+      "Cross-border settlement partnerships are picking up, but watching $2.15 support closely.",
+    sentiment: "neutral",
+    likes: 11,
+    likedBy: [],
+    createdAt: "2026-12-20T13:50:00.000Z",
+  },
+  {
+    id: "seed-c-7",
     assetId: "reliance",
     userId: "seed-3",
     userName: "Rohan Sharma",
@@ -74,12 +144,68 @@ const SEED_COMMENTS: AssetComment[] = [
     content:
       "Jio ARPU + retail margin expansion should reflect nicely in upcoming quarterly numbers.",
     sentiment: "bullish",
-    likes: 14,
+    likes: 24,
     likedBy: [],
     createdAt: "2026-12-20T14:15:00.000Z",
   },
   {
-    id: "seed-c-3",
+    id: "seed-c-8",
+    assetId: "reliance",
+    userId: "seed-7",
+    userName: "Sneha Iyer",
+    userHandle: "sneha_value",
+    avatarColor: "#059669",
+    content:
+      "Accumulating on dips for a 2-year horizon. New energy vertical will be the next big trigger.",
+    sentiment: "bullish",
+    likes: 16,
+    likedBy: [],
+    createdAt: "2026-12-20T12:30:00.000Z",
+  },
+  {
+    id: "seed-c-9",
+    assetId: "tcs",
+    userId: "seed-5",
+    userName: "Ananya Verma",
+    userHandle: "ananya_fin",
+    avatarColor: "#4338ca",
+    content:
+      "US BFSI deal pipeline is recovering slowly; dividend yield makes it a steady defensive hold.",
+    sentiment: "neutral",
+    likes: 12,
+    likedBy: [],
+    createdAt: "2026-12-20T14:40:00.000Z",
+  },
+  {
+    id: "seed-c-10",
+    assetId: "hdfcbank",
+    userId: "seed-12",
+    userName: "Nisha Verma",
+    userHandle: "nisha_wealth",
+    avatarColor: "#0f766e",
+    content:
+      "Deposit growth outpacing credit growth now—NIM expansion could surprise positively.",
+    sentiment: "bullish",
+    likes: 19,
+    likedBy: [],
+    createdAt: "2026-12-20T13:20:00.000Z",
+  },
+  {
+    id: "seed-c-11",
+    assetId: "infy",
+    userId: "seed-14",
+    userName: "Kavya Menon",
+    userHandle: "kavya_bse",
+    avatarColor: "#0284c7",
+    content:
+      "AI-led modernization deals are helping Infosys win large European contracts.",
+    sentiment: "bullish",
+    likes: 13,
+    likedBy: [],
+    createdAt: "2026-12-20T11:45:00.000Z",
+  },
+  {
+    id: "seed-c-12",
     assetId: "nvda",
     userId: "seed-4",
     userName: "Dev Patel",
@@ -88,9 +214,65 @@ const SEED_COMMENTS: AssetComment[] = [
     content:
       "Data center AI demand continues to outpace supply across hyperscalers.",
     sentiment: "bullish",
-    likes: 23,
+    likes: 31,
     likedBy: [],
-    createdAt: "2026-12-20T13:00:00.000Z",
+    createdAt: "2026-12-20T15:00:00.000Z",
+  },
+  {
+    id: "seed-c-13",
+    assetId: "tsla",
+    userId: "seed-10",
+    userName: "Vivek Gupta",
+    userHandle: "vivek_fno",
+    avatarColor: "#dc2626",
+    content:
+      "Valuation is stretched after the recent rally—taking partial profits near resistance.",
+    sentiment: "bearish",
+    likes: 17,
+    likedBy: [],
+    createdAt: "2026-12-20T14:55:00.000Z",
+  },
+  {
+    id: "seed-c-14",
+    assetId: "aapl",
+    userId: "seed-9",
+    userName: "Meera Joshi",
+    userHandle: "meera_etf",
+    avatarColor: "#334155",
+    content:
+      "Services revenue margin + steady buybacks keep Apple as a core portfolio anchor.",
+    sentiment: "bullish",
+    likes: 14,
+    likedBy: [],
+    createdAt: "2026-12-20T12:10:00.000Z",
+  },
+  {
+    id: "seed-c-15",
+    assetId: "nifty-50",
+    userId: "seed-3",
+    userName: "Rohan Sharma",
+    userHandle: "rohan_nse",
+    avatarColor: "#2563eb",
+    content:
+      "DII inflows are absorbing FII selling nicely. Expecting consolidation with positive bias.",
+    sentiment: "bullish",
+    likes: 22,
+    likedBy: [],
+    createdAt: "2026-12-20T15:35:00.000Z",
+  },
+  {
+    id: "seed-c-16",
+    assetId: "sensex",
+    userId: "seed-12",
+    userName: "Nisha Verma",
+    userHandle: "nisha_wealth",
+    avatarColor: "#0f766e",
+    content:
+      "Large-cap private banks and IT are providing strong floor support to Sensex.",
+    sentiment: "bullish",
+    likes: 10,
+    likedBy: [],
+    createdAt: "2026-12-20T13:10:00.000Z",
   },
 ];
 
@@ -304,9 +486,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signInDemo = async () => {
-    const cred = await signInAnonymously(auth);
-    const profile: UserProfile = {
-      id: cred.user.uid,
+    const fallbackDemo: UserProfile = {
+      id: `demo-${Date.now()}`,
       name: "Vikram Aditya",
       handle: "vikram_markets",
       email: "vikram@finpulse.in",
@@ -315,8 +496,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       joinedAt: new Date().toISOString(),
       watchlist: ["bitcoin", "reliance", "nvda"],
     };
-    await setDoc(doc(db, "users", cred.user.uid), toFirestoreUser(profile));
-    setUser(profile);
+    try {
+      const cred = await signInAnonymously(auth);
+      const profile: UserProfile = {
+        ...fallbackDemo,
+        id: cred.user.uid,
+      };
+      await setDoc(doc(db, "users", cred.user.uid), toFirestoreUser(profile));
+      setUser(profile);
+    } catch {
+      // Fallback if anonymous auth provider is not toggled on yet
+      setUser(fallbackDemo);
+    }
     setAuthModalOpen(false);
   };
 
@@ -374,7 +565,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       likedBy: [],
       createdAt: new Date().toISOString(),
     };
-    await addDoc(collection(db, "comments"), payload);
+    if (user.id.startsWith("demo-")) {
+      setComments((prev) => [{ id: `local-${Date.now()}`, ...payload }, ...prev]);
+      return;
+    }
+    try {
+      await addDoc(collection(db, "comments"), payload);
+    } catch {
+      setComments((prev) => [{ id: `local-${Date.now()}`, ...payload }, ...prev]);
+    }
   };
 
   const toggleLikeComment = async (commentId: string) => {

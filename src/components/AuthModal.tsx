@@ -105,7 +105,18 @@ export function AuthModal() {
           </button>
         </div>
 
-        <div className="px-6 pt-4">
+        <div className="px-5 sm:px-6 pt-4 space-y-3">
+          {/* Quick Demo Banner for Client Preview */}
+          <button
+            type="button"
+            disabled={loading}
+            onClick={handleDemo}
+            className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-50 to-blue-50 border border-blue-200 hover:border-blue-300 text-slate-800 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer"
+          >
+            <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
+            <span>1-Click Demo Investor Login (Instant)</span>
+          </button>
+
           <div className="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl">
             <button
               type="button"
