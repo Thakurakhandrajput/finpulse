@@ -8,6 +8,8 @@ import {
   Building2,
   ExternalLink,
   Info,
+  MessageSquare,
+  Share2,
   Star,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
@@ -83,29 +85,59 @@ export default function AssetDetailPage() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
       {/* Breadcrumb */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-2">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 py-1"
         >
           <ArrowLeft className="w-4 h-4" />
-          Back to Markets
+          <span>Markets</span>
         </Link>
 
-        <button
-          onClick={() => toggleWatchlist(asset.id)}
-          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
-            inWatchlist
-              ? "bg-amber-50 border-amber-200 text-amber-700"
-              : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
-          }`}
-        >
-          <Star
-            className="w-4 h-4"
-            fill={inWatchlist ? "currentColor" : "none"}
-          />
-          {inWatchlist ? "In Watchlist" : "Add to Watchlist"}
-        </button>
+        <div className="flex items-center gap-2">
+          <a
+            href="#comments"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50"
+          >
+            <MessageSquare className="w-3.5 h-3.5 text-indigo-600" />
+            <span>Comments</span>
+          </a>
+
+          <button
+            onClick={() => {
+              if (typeof navigator !== "undefined" && navigator.share) {
+                navigator.share({
+                  title: `${asset.name} (${asset.symbol}) — FinPulse`,
+                  url: window.location.href,
+                });
+              }
+            }}
+            aria-label="Share"
+            className="sm:hidden p-2 rounded-xl bg-white border border-slate-200 text-slate-700 cursor-pointer"
+          >
+            <Share2 className="w-4 h-4" />
+          </button>
+
+          <button
+            onClick={() => toggleWatchlist(asset.id)}
+            className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+              inWatchlist
+                ? "bg-amber-50 border-amber-200 text-amber-700"
+                : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+            }`}
+          >
+            <Star
+              className="w-4 h-4"
+              fill={inWatchlist ? "currentColor" : "none"}
+            />
+            <span className="hidden sm:inline">
+              {inWatchlist ? "In Watchlist" : "Add to Watchlist"}
+            </span>
+            <span className="sm:hidden">
+              {inWatchlist ? "Saved" : "Watch"}
+            </span>
+          </button>
+        </div>
       </div>
 
       {/* Asset Header */}

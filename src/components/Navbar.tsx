@@ -188,7 +188,7 @@ export function Navbar() {
       </header>
 
       {/* Mobile App Bottom Navigation */}
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 flex items-center justify-around py-1.5 px-2">
+      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 flex items-center justify-around py-1.5 px-2 pb-[max(0.375rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(15,23,42,0.06)]">
         {navLinks.map((item) => {
           const Icon = item.icon;
           const active = pathname === item.href;
@@ -196,8 +196,10 @@ export function Navbar() {
             <Link
               key={item.href}
               href={item.href}
-              className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[11px] font-medium ${
-                active ? "text-blue-600" : "text-slate-500"
+              className={`flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl text-[11px] font-semibold transition-colors min-w-[56px] ${
+                active
+                  ? "text-blue-600 bg-blue-50/80"
+                  : "text-slate-500 active:bg-slate-100"
               }`}
             >
               <Icon className="w-5 h-5" />

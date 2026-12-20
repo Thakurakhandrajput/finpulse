@@ -68,7 +68,7 @@ export function NewsSection() {
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 w-full sm:w-auto">
           {CATEGORIES.map((cat) => (
             <button
               key={cat}

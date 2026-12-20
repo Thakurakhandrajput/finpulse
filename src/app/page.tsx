@@ -247,7 +247,34 @@ export default function HomePage() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-8">
+    <div className="max-w-7xl mx-auto px-3.5 sm:px-6 py-4 sm:py-6 space-y-6 sm:space-y-8">
+      {/* Mobile Quick Live Ticker */}
+      <div className="sm:hidden flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+        {[...indices.slice(0, 2), ...crypto.slice(0, 3)].map((t) => {
+          const pos = t.changePercent >= 0;
+          return (
+            <Link
+              key={`tick-${t.id}`}
+              href={`/asset/${t.id}`}
+              className="shrink-0 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white border border-slate-200 text-xs shadow-2xs"
+            >
+              <span className="font-bold text-slate-900">{t.symbol}</span>
+              <span className="font-mono text-slate-700">
+                {formatCurrency(t.price, t.currency)}
+              </span>
+              <span
+                className={`font-semibold ${
+                  pos ? "text-emerald-600" : "text-red-600"
+                }`}
+              >
+                {pos ? "+" : ""}
+                {t.changePercent.toFixed(2)}%
+              </span>
+            </Link>
+          );
+        })}
+      </div>
+
       {/* Market Indices Strip */}
       <section aria-label="Market Indices">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
@@ -298,7 +325,7 @@ export default function HomePage() {
       <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 w-full sm:w-auto">
               {[
                 { id: "bitcoin", label: "Bitcoin (BTC)" },
                 { id: "nifty-50", label: "NIFTY 50" },
