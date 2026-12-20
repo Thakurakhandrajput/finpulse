@@ -56,31 +56,31 @@ export function Navbar() {
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           {/* Logo */}
-          <Link href="/" className="flex items-center gap-2.5 shrink-0">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-xs">
-              <TrendingUp className="w-5 h-5" />
+          <Link href="/" className="flex items-center gap-2 shrink-0">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-xs">
+              <TrendingUp className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
-            <div className="hidden sm:block">
-              <span className="text-lg font-extrabold tracking-tight text-slate-900">
+            <div>
+              <span className="text-base sm:text-lg font-extrabold tracking-tight text-slate-900">
                 Fin<span className="text-blue-600">Pulse</span>
               </span>
-              <span className="block text-[10px] font-medium text-slate-400 -mt-1">
+              <span className="hidden sm:block text-[10px] font-medium text-slate-400 -mt-1">
                 MARKETS • CRYPTO • NEWS
               </span>
             </div>
           </Link>
 
           {/* Search */}
-          <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <div className="relative flex-1 max-w-md min-w-0">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={query}
               onFocus={() => setFocused(true)}
               onBlur={() => setTimeout(() => setFocused(false), 180)}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search stocks, crypto, indices (e.g. BTC, RELIANCE, NVDA)..."
-              className="w-full pl-10 pr-4 py-2 text-sm bg-slate-100 hover:bg-slate-200/70 focus:bg-white rounded-xl border border-transparent focus:border-blue-500 focus:outline-none transition-all"
+              placeholder="Search stocks, crypto..."
+              className="w-full pl-9 pr-3 py-2 text-base sm:text-sm bg-slate-100 hover:bg-slate-200/70 focus:bg-white rounded-xl border border-transparent focus:border-blue-500 focus:outline-none transition-all"
             />
             {focused && results.length > 0 && (
               <div className="absolute left-0 right-0 mt-2 bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden z-50">

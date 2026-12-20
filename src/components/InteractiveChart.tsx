@@ -56,9 +56,8 @@ export function InteractiveChart({ asset }: InteractiveChartProps) {
   const strokeColor = isPositive ? "#16a34a" : "#dc2626";
   const gradientId = `chart-grad-${asset.id}`;
 
-  const handleMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const relX = ((e.clientX - rect.left) / rect.width) * width;
+  const updateHoverFromClientX = (clientX: number, rect: DOMRect) => {
+    const relX = ((clientX - rect.left) / rect.width) * width;
     let closest = 0;
     let bestDist = Infinity;
     coords.forEach((c, idx) => {
@@ -69,6 +68,19 @@ export function InteractiveChart({ asset }: InteractiveChartProps) {
       }
     });
     setHoverIdx(closest);
+  };
+
+  const handleMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
+    updateHoverFromClientX(e.clientX, e.currentTarget.getBoundingClientRect());
+  };
+
+  const handleTouchMove = (e: React.TouchEvent<SVGSVGElement>) => {
+    const touch = e.touches[0];
+    if (!touch) return;
+    updateHoverFromClientX(
+      touch.clientX,
+      e.currentTarget.getBoundingClientRect()
+    );
   };
 
   const hovered = hoverIdx !== null ? coords[hoverIdx] : null;
@@ -120,9 +132,12 @@ export function InteractiveChart({ asset }: InteractiveChartProps) {
       <div className="relative w-full">
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          className="w-full h-56 sm:h-72 select-none touch-none"
+          className="w-full h-52 sm:h-72 select-none touch-pan-y"
           onMouseMove={handleMouseMove}
           onMouseLeave={() => setHoverIdx(null)}
+          onTouchStart={handleTouchMove}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={() => setHoverIdx(null)}
         >
           <defs>
             <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">

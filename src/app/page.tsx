@@ -58,6 +58,86 @@ export default function HomePage() {
     return allAssets.filter((a) => user.watchlist.includes(a.id));
   }, [user, allAssets, crypto, stocks]);
 
+  const renderMobileAssetCard = (asset: Asset) => {
+    const pos = asset.changePercent >= 0;
+    const inWatchlist = user?.watchlist.includes(asset.id);
+    const commentCount = getCommentsForAsset(asset.id).length;
+
+    return (
+      <div
+        key={asset.id}
+        className="p-3.5 border-b border-slate-100 last:border-0 flex items-center justify-between gap-2.5 active:bg-slate-50"
+      >
+        <Link
+          href={`/asset/${asset.id}`}
+          className="flex items-center gap-2.5 min-w-0 flex-1"
+        >
+          <div
+            className="w-9 h-9 rounded-xl text-white text-xs font-bold flex items-center justify-center shrink-0 shadow-xs"
+            style={{ backgroundColor: asset.logoColor }}
+          >
+            {asset.symbol.replace(".NS", "").slice(0, 3)}
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <span className="text-sm font-bold text-slate-900 truncate">
+                {asset.symbol}
+              </span>
+              {asset.exchange && (
+                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">
+                  {asset.exchange}
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-slate-500 truncate">{asset.name}</p>
+          </div>
+        </Link>
+
+        <div className="shrink-0">
+          <Sparkline data={asset.sparkline} positive={pos} width={54} height={24} />
+        </div>
+
+        <div className="text-right shrink-0">
+          <Link href={`/asset/${asset.id}`} className="block">
+            <p className="text-sm font-bold font-mono text-slate-900">
+              {formatCurrency(asset.price, asset.currency)}
+            </p>
+            <p
+              className={`text-xs font-semibold ${
+                pos ? "text-emerald-600" : "text-red-600"
+              }`}
+            >
+              {pos ? "+" : ""}
+              {asset.changePercent.toFixed(2)}%
+            </p>
+          </Link>
+        </div>
+
+        <div className="flex flex-col items-center gap-1 shrink-0 pl-1">
+          <button
+            onClick={() => toggleWatchlist(asset.id)}
+            aria-label="Toggle watchlist"
+            className={`p-1.5 rounded-lg cursor-pointer ${
+              inWatchlist ? "text-amber-500 bg-amber-50" : "text-slate-400"
+            }`}
+          >
+            <Star
+              className="w-4 h-4"
+              fill={inWatchlist ? "currentColor" : "none"}
+            />
+          </button>
+          <Link
+            href={`/asset/${asset.id}#comments`}
+            className="inline-flex items-center gap-0.5 text-[10px] text-slate-400"
+          >
+            <MessageSquare className="w-3 h-3" />
+            <span>{commentCount}</span>
+          </Link>
+        </div>
+      </div>
+    );
+  };
+
   const renderAssetRow = (asset: Asset) => {
     const pos = asset.changePercent >= 0;
     const inWatchlist = user?.watchlist.includes(asset.id);
@@ -177,36 +257,37 @@ export default function HomePage() {
               <Link
                 key={idx.id}
                 href={`/asset/${idx.id}`}
-                className="bg-white rounded-2xl border border-slate-200 p-4 hover:border-blue-300 hover:shadow-md transition-all flex items-center justify-between gap-2"
+                className="bg-white rounded-2xl border border-slate-200 p-3 sm:p-4 hover:border-blue-300 hover:shadow-md transition-all flex items-center justify-between gap-1.5 sm:gap-2"
               >
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-xs font-bold text-slate-500 uppercase tracking-wide">
+                  <div className="flex items-center gap-1">
+                    <span className="text-[11px] sm:text-xs font-bold text-slate-500 uppercase tracking-wide truncate">
                       {idx.symbol}
                     </span>
-                    <span className="text-[10px] text-slate-400">
+                    <span className="text-[10px] text-slate-400 hidden sm:inline">
                       {idx.exchange}
                     </span>
                   </div>
-                  <p className="text-base sm:text-lg font-bold text-slate-900 mt-0.5 font-mono">
+                  <p className="text-sm sm:text-lg font-bold text-slate-900 mt-0.5 font-mono truncate">
                     {formatCurrency(idx.price, idx.currency)}
                   </p>
                   <p
-                    className={`text-xs font-semibold mt-0.5 ${
+                    className={`text-[11px] sm:text-xs font-semibold mt-0.5 ${
                       pos ? "text-emerald-600" : "text-red-600"
                     }`}
                   >
                     {pos ? "+" : ""}
-                    {idx.change.toFixed(2)} ({pos ? "+" : ""}
-                    {idx.changePercent.toFixed(2)}%)
+                    {idx.changePercent.toFixed(2)}%
                   </p>
                 </div>
-                <Sparkline
-                  data={idx.sparkline}
-                  positive={pos}
-                  width={68}
-                  height={28}
-                />
+                <div className="shrink-0">
+                  <Sparkline
+                    data={idx.sparkline}
+                    positive={pos}
+                    width={52}
+                    height={24}
+                  />
+                </div>
               </Link>
             );
           })}
@@ -404,7 +485,12 @@ export default function HomePage() {
         </div>
 
         <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
-          <div className="overflow-x-auto">
+          {/* Mobile App Card List */}
+          <div className="sm:hidden">
+            {filteredStocks.map(renderMobileAssetCard)}
+          </div>
+          {/* Desktop Table */}
+          <div className="hidden sm:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
@@ -446,7 +532,12 @@ export default function HomePage() {
         </div>
 
         <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
-          <div className="overflow-x-auto">
+          {/* Mobile App Card List */}
+          <div className="sm:hidden">
+            {crypto.map(renderMobileAssetCard)}
+          </div>
+          {/* Desktop Table */}
+          <div className="hidden sm:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
