@@ -313,6 +313,31 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
 
+const LOCAL_USER_KEY = "finpulse_active_user_v2";
+const LOCAL_ACCOUNTS_KEY = "finpulse_accounts_v2";
+const LOCAL_COMMENTS_KEY = "finpulse_comments_v2";
+
+function loadLocalAccounts(): Array<UserProfile & { password: string }> {
+  try {
+    const raw = localStorage.getItem(LOCAL_ACCOUNTS_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalUser(profile: UserProfile | null) {
+  try {
+    if (profile) {
+      localStorage.setItem(LOCAL_USER_KEY, JSON.stringify(profile));
+    } else {
+      localStorage.removeItem(LOCAL_USER_KEY);
+    }
+  } catch {
+    // ignore
+  }
+}
+
 function toFirestoreUser(p: UserProfile) {
   return {
     id: p.id,
@@ -342,20 +367,43 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [comments, setComments] = useState<AssetComment[]>(SEED_COMMENTS);
 
+  // Hydrate local user & comments on mount
+  useEffect(() => {
+    try {
+      const savedUser = localStorage.getItem(LOCAL_USER_KEY);
+      if (savedUser) {
+        setUser(JSON.parse(savedUser));
+      }
+      const savedComments = localStorage.getItem(LOCAL_COMMENTS_KEY);
+      if (savedComments) {
+        const parsed = JSON.parse(savedComments) as AssetComment[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setComments((prev) => {
+            const ids = new Set(prev.map((c) => c.id));
+            return [...parsed.filter((c) => !ids.has(c.id)), ...prev];
+          });
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
   // Listen to Firebase Auth state and load user profile from Firestore
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (fbUser) => {
       if (!fbUser) {
-        setUser(null);
         return;
       }
       try {
         const snap = await getDoc(doc(db, "users", fbUser.uid));
         if (snap.exists()) {
-          setUser({
+          const loaded = {
             ...(snap.data() as UserProfile),
             email: fbUser.email || "demo@finpulse.in",
-          });
+          };
+          setUser(loaded);
+          saveLocalUser(loaded);
         } else {
           const fallbackProfile: UserProfile = {
             id: fbUser.uid,
@@ -369,6 +417,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           };
           await setDoc(doc(db, "users", fbUser.uid), toFirestoreUser(fallbackProfile));
           setUser(fallbackProfile);
+          saveLocalUser(fallbackProfile);
         }
       } catch {
         // ignore if offline
@@ -453,11 +502,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     password: string;
     bio: string;
   }) => {
-    const cred = await createUserWithEmailAndPassword(
-      auth,
-      input.email.trim(),
-      input.password
-    );
     const cleanHandle = input.handle
       .trim()
       .toLowerCase()
@@ -465,24 +509,78 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       .replace(/[^a-z0-9_]/g, "");
     const color =
       AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)];
-    const profile: UserProfile = {
-      id: cred.user.uid,
+
+    const baseProfile: UserProfile = {
+      id: `local-${Date.now()}`,
       name: input.name.trim(),
       handle: cleanHandle || "investor",
-      email: input.email.trim(),
+      email: input.email.trim().toLowerCase(),
       bio: input.bio.trim() || "Retail investor tracking equities & crypto.",
       avatarColor: color,
       joinedAt: new Date().toISOString(),
       watchlist: ["bitcoin", "reliance", "nvda"],
     };
-    await setDoc(doc(db, "users", cred.user.uid), toFirestoreUser(profile));
-    setUser(profile);
-    setAuthModalOpen(false);
+
+    try {
+      const cred = await createUserWithEmailAndPassword(
+        auth,
+        input.email.trim(),
+        input.password
+      );
+      const profile = { ...baseProfile, id: cred.user.uid };
+      await setDoc(doc(db, "users", cred.user.uid), toFirestoreUser(profile));
+      setUser(profile);
+      saveLocalUser(profile);
+      setAuthModalOpen(false);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "";
+      // If Firebase Auth provider is not enabled yet, create local persistent account seamlessly
+      if (
+        msg.includes("configuration-not-found") ||
+        msg.includes("operation-not-allowed")
+      ) {
+        const accounts = loadLocalAccounts();
+        if (accounts.some((a) => a.email === baseProfile.email)) {
+          throw new Error("Account with this email already exists. Please Sign In.");
+        }
+        accounts.push({ ...baseProfile, password: input.password });
+        localStorage.setItem(LOCAL_ACCOUNTS_KEY, JSON.stringify(accounts));
+        setUser(baseProfile);
+        saveLocalUser(baseProfile);
+        setAuthModalOpen(false);
+        return;
+      }
+      throw err;
+    }
   };
 
   const signInWithEmail = async (email: string, password: string) => {
-    await signInWithEmailAndPassword(auth, email.trim(), password);
-    setAuthModalOpen(false);
+    const normalizedEmail = email.trim().toLowerCase();
+    try {
+      await signInWithEmailAndPassword(auth, normalizedEmail, password);
+      setAuthModalOpen(false);
+    } catch (err: unknown) {
+      const accounts = loadLocalAccounts();
+      const matched = accounts.find(
+        (a) => a.email === normalizedEmail && a.password === password
+      );
+      if (matched) {
+        const { password: _pwd, ...profile } = matched;
+        void _pwd;
+        setUser(profile);
+        saveLocalUser(profile);
+        setAuthModalOpen(false);
+        return;
+      }
+      const msg = err instanceof Error ? err.message : "";
+      if (
+        msg.includes("configuration-not-found") ||
+        msg.includes("operation-not-allowed")
+      ) {
+        throw new Error("Invalid email or password. Or click '1-Click Demo Investor Login' above.");
+      }
+      throw err;
+    }
   };
 
   const signInDemo = async () => {
@@ -504,9 +602,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       };
       await setDoc(doc(db, "users", cred.user.uid), toFirestoreUser(profile));
       setUser(profile);
+      saveLocalUser(profile);
     } catch {
-      // Fallback if anonymous auth provider is not toggled on yet
       setUser(fallbackDemo);
+      saveLocalUser(fallbackDemo);
     }
     setAuthModalOpen(false);
   };
@@ -515,12 +614,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!user) return;
     const next = { ...user, ...updates };
     setUser(next);
-    await updateDoc(doc(db, "users", user.id), updates);
+    saveLocalUser(next);
+    if (!user.id.startsWith("local-") && !user.id.startsWith("demo-")) {
+      try {
+        await updateDoc(doc(db, "users", user.id), updates);
+      } catch {
+        // ignore
+      }
+    }
   };
 
   const signOut = async () => {
-    await fbSignOut(auth);
+    saveLocalUser(null);
     setUser(null);
+    try {
+      await fbSignOut(auth);
+    } catch {
+      // ignore
+    }
   };
 
   const toggleWatchlist = async (assetId: string) => {
@@ -532,8 +643,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const watchlist = exists
       ? user.watchlist.filter((id) => id !== assetId)
       : [...user.watchlist, assetId];
-    setUser({ ...user, watchlist });
-    await updateDoc(doc(db, "users", user.id), { watchlist });
+    const next = { ...user, watchlist };
+    setUser(next);
+    saveLocalUser(next);
+    if (!user.id.startsWith("local-") && !user.id.startsWith("demo-")) {
+      try {
+        await updateDoc(doc(db, "users", user.id), { watchlist });
+      } catch {
+        // ignore
+      }
+    }
   };
 
   const getCommentsForAsset = (assetId: string) =>
@@ -565,8 +684,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       likedBy: [],
       createdAt: new Date().toISOString(),
     };
-    if (user.id.startsWith("demo-")) {
-      setComments((prev) => [{ id: `local-${Date.now()}`, ...payload }, ...prev]);
+    if (user.id.startsWith("demo-") || user.id.startsWith("local-")) {
+      const localItem: AssetComment = { id: `local-${Date.now()}`, ...payload };
+      setComments((prev) => {
+        const next = [localItem, ...prev];
+        try {
+          localStorage.setItem(
+            LOCAL_COMMENTS_KEY,
+            JSON.stringify(next.filter((c) => c.id.startsWith("local-")))
+          );
+        } catch {
+          // ignore
+        }
+        return next;
+      });
       return;
     }
     try {
@@ -581,9 +712,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setAuthModalOpen(true);
       return;
     }
-    if (commentId.startsWith("seed-")) {
-      setComments((prev) =>
-        prev.map((c) => {
+    if (commentId.startsWith("seed-") || commentId.startsWith("local-")) {
+      setComments((prev) => {
+        const next = prev.map((c) => {
           if (c.id !== commentId) return c;
           const already = c.likedBy.includes(user.id);
           return {
@@ -593,8 +724,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               ? c.likedBy.filter((id) => id !== user.id)
               : [...c.likedBy, user.id],
           };
-        })
-      );
+        });
+        try {
+          localStorage.setItem(
+            LOCAL_COMMENTS_KEY,
+            JSON.stringify(next.filter((c) => c.id.startsWith("local-")))
+          );
+        } catch {
+          // ignore
+        }
+        return next;
+      });
       return;
     }
 
