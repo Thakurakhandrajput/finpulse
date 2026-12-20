@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
@@ -8,6 +8,7 @@ import {
   Building2,
   ExternalLink,
   Info,
+  Loader2,
   MessageSquare,
   Share2,
   Star,
@@ -16,15 +17,45 @@ import { useApp } from "@/context/AppContext";
 import { formatCurrency } from "@/lib/market-data";
 import { InteractiveChart } from "@/components/InteractiveChart";
 import { CommentSection } from "@/components/CommentSection";
+import { Asset } from "@/types/market";
 
 export default function AssetDetailPage() {
   const params = useParams<{ id: string }>();
   const { allAssets, news, user, toggleWatchlist } = useApp();
+  const decodedId = decodeURIComponent(params.id || "");
 
-  const asset = useMemo(
-    () => allAssets.find((a) => a.id === params.id),
-    [allAssets, params.id]
+  const localAsset = useMemo(
+    () => allAssets.find((a) => a.id === decodedId),
+    [allAssets, decodedId]
   );
+
+  const [dynamicAsset, setDynamicAsset] = useState<Asset | null>(null);
+  const [loadingDynamic, setLoadingDynamic] = useState(false);
+
+  useEffect(() => {
+    if (localAsset || !decodedId) {
+      setDynamicAsset(null);
+      return;
+    }
+    let cancelled = false;
+    setLoadingDynamic(true);
+    fetch(`/api/asset?id=${encodeURIComponent(decodedId)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!cancelled) {
+          setDynamicAsset(d?.asset ?? null);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingDynamic(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [localAsset, decodedId]);
+
+  const asset = localAsset ?? dynamicAsset;
 
   const relatedNews = useMemo(() => {
     if (!asset) return news.slice(0, 4);
@@ -38,6 +69,17 @@ export default function AssetDetailPage() {
     );
     return (matched.length > 0 ? matched : news).slice(0, 4);
   }, [asset, news]);
+
+  if (loadingDynamic) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 py-20 text-center">
+        <Loader2 className="w-8 h-8 animate-spin text-blue-600 mx-auto mb-3" />
+        <p className="text-sm text-slate-500">
+          Fetching live market quote & chart...
+        </p>
+      </div>
+    );
+  }
 
   if (!asset) {
     return (

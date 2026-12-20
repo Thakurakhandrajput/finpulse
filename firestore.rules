@@ -1,0 +1,220 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId} (matches request.auth.uid)
+    // Note: Contains ONLY public/community profile fields. PII such as
+    // email must NOT be stored here because profiles are readable by
+    // any signed-in user (use Firebase Auth or a private subcollection).
+    // Fields:
+    //   - id: string (optional, immutable, must equal userId if present)
+    //   - name: string (required, 1..100 chars)
+    //   - handle: string (required, 1..30 chars, lowercase [a-z0-9_])
+    //   - bio: string (optional, 0..500 chars)
+    //   - avatarColor: string (required, 1..20 chars)
+    //   - joinedAt: timestamp or ISO-8601 string (required, immutable)
+    //   - watchlist: list of strings (required, max 100 items)
+    //   - updatedAt: timestamp or ISO-8601 string (optional)
+    //
+    // Collection: comments
+    // Document ID: {commentId}
+    // Fields:
+    //   - id: string (optional, immutable, <= 100 chars)
+    //   - assetId: string (required, immutable, 1..50 chars)
+    //   - userId: string (required, immutable, must equal request.auth.uid on create)
+    //   - userName: string (required, immutable, 1..100 chars)
+    //   - userHandle: string (required, immutable, 1..30 chars)
+    //   - avatarColor: string (optional, immutable, 1..20 chars)
+    //   - content: string (required, immutable, 1..1000 chars)
+    //   - sentiment: string (required, immutable, in ['bullish', 'bearish', 'neutral'])
+    //   - likes: int (required, 0 on create, +/-1 on like toggle)
+    //   - likedBy: list of uids (required, [] on create, max 10000 items)
+    //   - createdAt: timestamp or ISO-8601 string (required, immutable)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the target userId
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Verify userId field matches the authenticated user on create
+    function uidUnchanged() {
+      return !('userId' in request.resource.data) ||
+        request.resource.data.userId == request.auth.uid;
+    }
+
+    // Ensure userId field is not modified on update
+    function uidNotModified() {
+      return !('userId' in request.resource.data) ||
+        request.resource.data.userId == resource.data.userId;
+    }
+
+    // Validate required fields exist
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the document contains only the allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that immutable fields have not changed on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate string length on a field
+    function validStringLength(data, field, minLen, maxLen) {
+      return data[field] is string &&
+        data[field].size() >= minLen &&
+        data[field].size() <= maxLen;
+    }
+
+    // Validate optional string length
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+        (data[field] is string &&
+         data[field].size() >= minLen &&
+         data[field].size() <= maxLen);
+    }
+
+    // Validate ISO 8601 date string format
+    function isValidDateString(dateStr) {
+      return dateStr is string &&
+        dateStr.size() <= 40 &&
+        dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    // Validate timestamp or ISO 8601 date string
+    function isValidDateOrTimestamp(val) {
+      return val is timestamp || isValidDateString(val);
+    }
+
+    // Validate list type and maximum size
+    function isValidList(list, maxSize) {
+      return list is list && list.size() <= maxSize;
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUserProfile(data, userId) {
+      return hasOnlyAllowedFields([
+               'id', 'name', 'handle', 'bio', 'avatarColor',
+               'joinedAt', 'watchlist', 'updatedAt'
+             ]) &&
+             hasRequiredFields(['name', 'handle', 'avatarColor', 'joinedAt', 'watchlist']) &&
+             (!('id' in data) || (data.id is string && data.id == userId)) &&
+             validStringLength(data, 'name', 1, 100) &&
+             data.handle is string &&
+             data.handle.matches("^[a-z0-9_]{1,30}$") &&
+             isValidOptionalString(data, 'bio', 0, 500) &&
+             validStringLength(data, 'avatarColor', 1, 20) &&
+             isValidDateOrTimestamp(data.joinedAt) &&
+             isValidList(data.watchlist, 100) &&
+             (data.watchlist.size() == 0 ||
+               (data.watchlist[0] is string && data.watchlist[0].size() > 0 && data.watchlist[0].size() <= 50)) &&
+             (!('updatedAt' in data) || isValidDateOrTimestamp(data.updatedAt));
+    }
+
+    function isValidComment(data) {
+      return hasOnlyAllowedFields([
+               'id', 'assetId', 'userId', 'userName', 'userHandle',
+               'avatarColor', 'content', 'sentiment', 'likes', 'likedBy', 'createdAt'
+             ]) &&
+             hasRequiredFields([
+               'assetId', 'userId', 'userName', 'userHandle',
+               'content', 'sentiment', 'likes', 'likedBy', 'createdAt'
+             ]) &&
+             isValidOptionalString(data, 'id', 1, 100) &&
+             validStringLength(data, 'assetId', 1, 50) &&
+             validStringLength(data, 'userId', 1, 128) &&
+             validStringLength(data, 'userName', 1, 100) &&
+             validStringLength(data, 'userHandle', 1, 30) &&
+             isValidOptionalString(data, 'avatarColor', 1, 20) &&
+             validStringLength(data, 'content', 1, 1000) &&
+             data.sentiment in ['bullish', 'bearish', 'neutral'] &&
+             data.likes is int && data.likes >= 0 &&
+             isValidList(data.likedBy, 10000) &&
+             isValidDateOrTimestamp(data.createdAt);
+    }
+
+    function isValidLikeToggle() {
+      let uid = request.auth.uid;
+      let oldLikes = resource.data.likes;
+      let newLikes = request.resource.data.likes;
+      let oldLikedBy = resource.data.likedBy;
+      let newLikedBy = request.resource.data.likedBy;
+
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes', 'likedBy']) &&
+             (
+               // Adding own like
+               (!(uid in oldLikedBy) &&
+                (uid in newLikedBy) &&
+                newLikedBy.size() == oldLikedBy.size() + 1 &&
+                newLikedBy.hasAll(oldLikedBy) &&
+                newLikes == oldLikes + 1) ||
+               // Removing own like
+               ((uid in oldLikedBy) &&
+                !(uid in newLikedBy) &&
+                newLikedBy.size() == oldLikedBy.size() - 1 &&
+                oldLikedBy.hasAll(newLikedBy) &&
+                newLikes == oldLikes - 1 &&
+                newLikes >= 0)
+             );
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // User profiles: readable by any signed-in user; writable only by owner
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isOwner(userId) && isValidUserProfile(request.resource.data, userId);
+      allow update: if isOwner(userId) &&
+                       isValidUserProfile(request.resource.data, userId) &&
+                       areImmutableFieldsUnchanged(['id', 'joinedAt']);
+      allow delete: if isOwner(userId);
+    }
+
+    // Asset comments: publicly readable; authenticated create/like-toggle; author-only delete
+    match /comments/{commentId} {
+      allow read: if true;
+      allow create: if isAuthenticated() &&
+                       uidUnchanged() &&
+                       request.resource.data.userId == request.auth.uid &&
+                       request.resource.data.likes == 0 &&
+                       request.resource.data.likedBy.size() == 0 &&
+                       isValidComment(request.resource.data);
+      allow update: if isAuthenticated() &&
+                       uidNotModified() &&
+                       isValidComment(request.resource.data) &&
+                       isValidLikeToggle();
+      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+
+    // Default deny all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

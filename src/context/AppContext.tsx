@@ -8,6 +8,25 @@ import React, {
   useState,
 } from "react";
 import {
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  signInAnonymously,
+  signInWithEmailAndPassword,
+  signOut as fbSignOut,
+} from "firebase/auth";
+import {
+  addDoc,
+  collection,
+  doc,
+  getDoc,
+  onSnapshot,
+  orderBy,
+  query,
+  setDoc,
+  updateDoc,
+} from "firebase/firestore";
+import { auth, db } from "@/lib/firebase";
+import {
   CRYPTO_DATA,
   FALLBACK_NEWS,
   INDICES_DATA,
@@ -32,60 +51,46 @@ const AVATAR_COLORS = [
 
 const SEED_COMMENTS: AssetComment[] = [
   {
-    id: "c-1",
+    id: "seed-c-1",
     assetId: "bitcoin",
     userId: "seed-1",
     userName: "Aarav Mehta",
     userHandle: "aarav_trades",
     avatarColor: "#f59e0b",
     content:
-      "Spot ETF inflows are holding strong above $95K support. Watching $100K psychological breakout next.",
+      "Spot ETF inflows are holding strong. Watching key resistance breakout next.",
     sentiment: "bullish",
     likes: 18,
     likedBy: [],
-    createdAt: new Date(Date.now() - 35 * 60 * 1000).toISOString(),
+    createdAt: "2026-12-20T15:30:00.000Z",
   },
   {
-    id: "c-2",
-    assetId: "bitcoin",
-    userId: "seed-2",
-    userName: "Priya Nair",
-    userHandle: "priya_macro",
-    avatarColor: "#7c3aed",
-    content:
-      "Funding rates look slightly heated on perpetuals, expecting a quick retest of $94.5K before leg up.",
-    sentiment: "neutral",
-    likes: 7,
-    likedBy: [],
-    createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
-  },
-  {
-    id: "c-3",
+    id: "seed-c-2",
     assetId: "reliance",
     userId: "seed-3",
     userName: "Rohan Sharma",
     userHandle: "rohan_nse",
     avatarColor: "#2563eb",
     content:
-      "Jio tariff hike impact + retail margin expansion should reflect nicely in upcoming quarterly numbers.",
+      "Jio ARPU + retail margin expansion should reflect nicely in upcoming quarterly numbers.",
     sentiment: "bullish",
     likes: 14,
     likedBy: [],
-    createdAt: new Date(Date.now() - 90 * 60 * 1000).toISOString(),
+    createdAt: "2026-12-20T14:15:00.000Z",
   },
   {
-    id: "c-4",
+    id: "seed-c-3",
     assetId: "nvda",
     userId: "seed-4",
     userName: "Dev Patel",
     userHandle: "dev_quant",
     avatarColor: "#16a34a",
     content:
-      "Blackwell supply ramp is still the biggest catalyst in semis. Data center demand shows zero slowdown.",
+      "Data center AI demand continues to outpace supply across hyperscalers.",
     sentiment: "bullish",
     likes: 23,
     likedBy: [],
-    createdAt: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(),
+    createdAt: "2026-12-20T13:00:00.000Z",
   },
 ];
 
@@ -102,25 +107,41 @@ interface AppContextValue {
   user: UserProfile | null;
   authModalOpen: boolean;
   setAuthModalOpen: (open: boolean) => void;
-  createProfile: (input: {
+  signUpWithEmail: (input: {
     name: string;
     handle: string;
     email: string;
+    password: string;
     bio: string;
-  }) => void;
-  updateProfile: (updates: Partial<UserProfile>) => void;
-  signOut: () => void;
-  toggleWatchlist: (assetId: string) => void;
+  }) => Promise<void>;
+  signInWithEmail: (email: string, password: string) => Promise<void>;
+  signInDemo: () => Promise<void>;
+  updateProfile: (updates: Partial<UserProfile>) => Promise<void>;
+  signOut: () => Promise<void>;
+  toggleWatchlist: (assetId: string) => Promise<void>;
   comments: AssetComment[];
   getCommentsForAsset: (assetId: string) => AssetComment[];
-  addComment: (assetId: string, content: string, sentiment: Sentiment) => void;
-  toggleLikeComment: (commentId: string) => void;
+  addComment: (
+    assetId: string,
+    content: string,
+    sentiment: Sentiment
+  ) => Promise<void>;
+  toggleLikeComment: (commentId: string) => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
 
-const STORAGE_USER_KEY = "finpulse_user_v1";
-const STORAGE_COMMENTS_KEY = "finpulse_comments_v1";
+function toFirestoreUser(p: UserProfile) {
+  return {
+    id: p.id,
+    name: p.name.slice(0, 100),
+    handle: p.handle.toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 30) || "investor",
+    bio: p.bio.slice(0, 500),
+    avatarColor: p.avatarColor,
+    joinedAt: p.joinedAt,
+    watchlist: p.watchlist.slice(0, 100),
+  };
+}
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [indices, setIndices] = useState<Asset[]>(INDICES_DATA);
@@ -139,22 +160,68 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [comments, setComments] = useState<AssetComment[]>(SEED_COMMENTS);
 
-  // Hydrate user & comments from localStorage
+  // Listen to Firebase Auth state and load user profile from Firestore
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, async (fbUser) => {
+      if (!fbUser) {
+        setUser(null);
+        return;
+      }
+      try {
+        const snap = await getDoc(doc(db, "users", fbUser.uid));
+        if (snap.exists()) {
+          setUser({
+            ...(snap.data() as UserProfile),
+            email: fbUser.email || "demo@finpulse.in",
+          });
+        } else {
+          const fallbackProfile: UserProfile = {
+            id: fbUser.uid,
+            name: fbUser.displayName || "FinPulse Investor",
+            handle: "investor_" + fbUser.uid.slice(0, 5).toLowerCase(),
+            email: fbUser.email || "demo@finpulse.in",
+            bio: "Tracking Indian & Global Equities and Crypto.",
+            avatarColor: AVATAR_COLORS[0],
+            joinedAt: new Date().toISOString(),
+            watchlist: ["bitcoin", "reliance", "nvda"],
+          };
+          await setDoc(doc(db, "users", fbUser.uid), toFirestoreUser(fallbackProfile));
+          setUser(fallbackProfile);
+        }
+      } catch {
+        // ignore if offline
+      }
+    });
+    return () => unsub();
+  }, []);
+
+  // Real-time Firestore listener for comments across all devices
   useEffect(() => {
     try {
-      const savedUser = localStorage.getItem(STORAGE_USER_KEY);
-      if (savedUser) {
-        setUser(JSON.parse(savedUser));
-      }
-      const savedComments = localStorage.getItem(STORAGE_COMMENTS_KEY);
-      if (savedComments) {
-        const parsed = JSON.parse(savedComments) as AssetComment[];
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setComments(parsed);
+      const q = query(
+        collection(db, "comments"),
+        orderBy("createdAt", "desc")
+      );
+      const unsub = onSnapshot(
+        q,
+        (snapshot) => {
+          const remote: AssetComment[] = snapshot.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<AssetComment, "id">),
+          }));
+          if (remote.length > 0) {
+            setComments([...remote, ...SEED_COMMENTS]);
+          } else {
+            setComments(SEED_COMMENTS);
+          }
+        },
+        () => {
+          // Keep seed comments if Firestore rules/network fail
         }
-      }
+      );
+      return () => unsub();
     } catch {
-      // ignore storage errors
+      return;
     }
   }, []);
 
@@ -197,25 +264,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(interval);
   }, [refreshAll]);
 
-  const persistUser = (next: UserProfile | null) => {
-    setUser(next);
-    try {
-      if (next) {
-        localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(next));
-      } else {
-        localStorage.removeItem(STORAGE_USER_KEY);
-      }
-    } catch {
-      // ignore
-    }
-  };
-
-  const createProfile = (input: {
+  const signUpWithEmail = async (input: {
     name: string;
     handle: string;
     email: string;
+    password: string;
     bio: string;
   }) => {
+    const cred = await createUserWithEmailAndPassword(
+      auth,
+      input.email.trim(),
+      input.password
+    );
     const cleanHandle = input.handle
       .trim()
       .toLowerCase()
@@ -224,7 +284,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const color =
       AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)];
     const profile: UserProfile = {
-      id: `user-${Date.now()}`,
+      id: cred.user.uid,
       name: input.name.trim(),
       handle: cleanHandle || "investor",
       email: input.email.trim(),
@@ -233,20 +293,46 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       joinedAt: new Date().toISOString(),
       watchlist: ["bitcoin", "reliance", "nvda"],
     };
-    persistUser(profile);
+    await setDoc(doc(db, "users", cred.user.uid), toFirestoreUser(profile));
+    setUser(profile);
     setAuthModalOpen(false);
   };
 
-  const updateProfile = (updates: Partial<UserProfile>) => {
+  const signInWithEmail = async (email: string, password: string) => {
+    await signInWithEmailAndPassword(auth, email.trim(), password);
+    setAuthModalOpen(false);
+  };
+
+  const signInDemo = async () => {
+    const cred = await signInAnonymously(auth);
+    const profile: UserProfile = {
+      id: cred.user.uid,
+      name: "Vikram Aditya",
+      handle: "vikram_markets",
+      email: "vikram@finpulse.in",
+      bio: "Tracking Nifty 50, US Tech & Bitcoin cycles.",
+      avatarColor: "#2563eb",
+      joinedAt: new Date().toISOString(),
+      watchlist: ["bitcoin", "reliance", "nvda"],
+    };
+    await setDoc(doc(db, "users", cred.user.uid), toFirestoreUser(profile));
+    setUser(profile);
+    setAuthModalOpen(false);
+  };
+
+  const updateProfile = async (updates: Partial<UserProfile>) => {
     if (!user) return;
-    persistUser({ ...user, ...updates });
+    const next = { ...user, ...updates };
+    setUser(next);
+    await updateDoc(doc(db, "users", user.id), updates);
   };
 
-  const signOut = () => {
-    persistUser(null);
+  const signOut = async () => {
+    await fbSignOut(auth);
+    setUser(null);
   };
 
-  const toggleWatchlist = (assetId: string) => {
+  const toggleWatchlist = async (assetId: string) => {
     if (!user) {
       setAuthModalOpen(true);
       return;
@@ -255,16 +341,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const watchlist = exists
       ? user.watchlist.filter((id) => id !== assetId)
       : [...user.watchlist, assetId];
-    persistUser({ ...user, watchlist });
-  };
-
-  const persistComments = (next: AssetComment[]) => {
-    setComments(next);
-    try {
-      localStorage.setItem(STORAGE_COMMENTS_KEY, JSON.stringify(next));
-    } catch {
-      // ignore
-    }
+    setUser({ ...user, watchlist });
+    await updateDoc(doc(db, "users", user.id), { watchlist });
   };
 
   const getCommentsForAsset = (assetId: string) =>
@@ -275,7 +353,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
       );
 
-  const addComment = (
+  const addComment = async (
     assetId: string,
     content: string,
     sentiment: Sentiment
@@ -284,8 +362,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setAuthModalOpen(true);
       return;
     }
-    const newComment: AssetComment = {
-      id: `c-${Date.now()}`,
+    const payload: Omit<AssetComment, "id"> = {
       assetId,
       userId: user.id,
       userName: user.name,
@@ -297,23 +374,43 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       likedBy: [],
       createdAt: new Date().toISOString(),
     };
-    persistComments([newComment, ...comments]);
+    await addDoc(collection(db, "comments"), payload);
   };
 
-  const toggleLikeComment = (commentId: string) => {
-    const actorId = user?.id ?? "guest";
-    const next = comments.map((c) => {
-      if (c.id !== commentId) return c;
-      const already = c.likedBy.includes(actorId);
-      return {
-        ...c,
-        likes: already ? Math.max(0, c.likes - 1) : c.likes + 1,
-        likedBy: already
-          ? c.likedBy.filter((id) => id !== actorId)
-          : [...c.likedBy, actorId],
-      };
+  const toggleLikeComment = async (commentId: string) => {
+    if (!user) {
+      setAuthModalOpen(true);
+      return;
+    }
+    if (commentId.startsWith("seed-")) {
+      setComments((prev) =>
+        prev.map((c) => {
+          if (c.id !== commentId) return c;
+          const already = c.likedBy.includes(user.id);
+          return {
+            ...c,
+            likes: already ? Math.max(0, c.likes - 1) : c.likes + 1,
+            likedBy: already
+              ? c.likedBy.filter((id) => id !== user.id)
+              : [...c.likedBy, user.id],
+          };
+        })
+      );
+      return;
+    }
+
+    const target = comments.find((c) => c.id === commentId);
+    if (!target) return;
+    const already = target.likedBy.includes(user.id);
+    const nextLikes = already ? Math.max(0, target.likes - 1) : target.likes + 1;
+    const nextLikedBy = already
+      ? target.likedBy.filter((id) => id !== user.id)
+      : [...target.likedBy, user.id];
+
+    await updateDoc(doc(db, "comments", commentId), {
+      likes: nextLikes,
+      likedBy: nextLikedBy,
     });
-    persistComments(next);
   };
 
   const allAssets = [...indices, ...stocks, ...crypto];
@@ -333,7 +430,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         user,
         authModalOpen,
         setAuthModalOpen,
-        createProfile,
+        signUpWithEmail,
+        signInWithEmail,
+        signInDemo,
         updateProfile,
         signOut,
         toggleWatchlist,

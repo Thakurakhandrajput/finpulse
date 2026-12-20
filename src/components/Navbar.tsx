@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -15,6 +15,14 @@ import {
 import { useApp } from "@/context/AppContext";
 import { formatCurrency } from "@/lib/market-data";
 
+interface SearchHit {
+  id: string;
+  symbol: string;
+  name: string;
+  type: "stock" | "crypto" | "index";
+  exchange?: string;
+}
+
 export function Navbar() {
   const pathname = usePathname();
   const {
@@ -27,8 +35,28 @@ export function Navbar() {
   } = useApp();
   const [query, setQuery] = useState("");
   const [focused, setFocused] = useState(false);
+  const [remoteResults, setRemoteResults] = useState<SearchHit[]>([]);
 
-  const results = useMemo(() => {
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2) {
+      setRemoteResults([]);
+      return;
+    }
+    const timer = setTimeout(() => {
+      fetch(`/api/search?q=${encodeURIComponent(q)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (Array.isArray(d?.results)) {
+            setRemoteResults(d.results);
+          }
+        })
+        .catch(() => {});
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  const localResults = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
     return allAssets
@@ -40,6 +68,24 @@ export function Navbar() {
       )
       .slice(0, 6);
   }, [query, allAssets]);
+
+  const results = useMemo(() => {
+    if (remoteResults.length === 0) {
+      return localResults.map((a) => ({
+        id: a.id,
+        symbol: a.symbol,
+        name: a.name,
+        type: a.type,
+        exchange: a.exchange,
+        asset: a,
+      }));
+    }
+    const byId = new Map(allAssets.map((a) => [a.id, a]));
+    return remoteResults.slice(0, 8).map((r) => ({
+      ...r,
+      asset: byId.get(r.id),
+    }));
+  }, [remoteResults, localResults, allAssets]);
 
   const isLive = liveFeeds.crypto || liveFeeds.stocks || liveFeeds.news;
 
@@ -83,40 +129,52 @@ export function Navbar() {
               className="w-full pl-9 pr-3 py-2 text-base sm:text-sm bg-slate-100 hover:bg-slate-200/70 focus:bg-white rounded-xl border border-transparent focus:border-blue-500 focus:outline-none transition-all"
             />
             {focused && results.length > 0 && (
-              <div className="absolute left-0 right-0 mt-2 bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden z-50">
+              <div className="absolute left-0 right-0 mt-2 bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden z-50 max-h-80 overflow-y-auto">
                 {results.map((item) => {
-                  const pos = item.changePercent >= 0;
+                  const liveAsset = item.asset;
+                  const pos = liveAsset ? liveAsset.changePercent >= 0 : true;
                   return (
                     <Link
                       key={item.id}
-                      href={`/asset/${item.id}`}
+                      href={`/asset/${encodeURIComponent(item.id)}`}
                       onClick={() => setQuery("")}
                       className="flex items-center justify-between px-4 py-2.5 hover:bg-slate-50 transition-colors border-b border-slate-100 last:border-0"
                     >
-                      <div>
+                      <div className="min-w-0 pr-2">
                         <div className="flex items-center gap-2">
                           <span className="text-sm font-bold text-slate-900">
                             {item.symbol}
                           </span>
                           <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
-                            {item.type}
+                            {item.exchange || item.type}
                           </span>
                         </div>
-                        <p className="text-xs text-slate-500">{item.name}</p>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-sm font-semibold text-slate-900">
-                          {formatCurrency(item.price, item.currency)}
-                        </p>
-                        <p
-                          className={`text-xs font-semibold ${
-                            pos ? "text-emerald-600" : "text-red-600"
-                          }`}
-                        >
-                          {pos ? "+" : ""}
-                          {item.changePercent.toFixed(2)}%
+                        <p className="text-xs text-slate-500 truncate">
+                          {item.name}
                         </p>
                       </div>
+                      {liveAsset ? (
+                        <div className="text-right shrink-0">
+                          <p className="text-sm font-semibold text-slate-900">
+                            {formatCurrency(
+                              liveAsset.price,
+                              liveAsset.currency
+                            )}
+                          </p>
+                          <p
+                            className={`text-xs font-semibold ${
+                              pos ? "text-emerald-600" : "text-red-600"
+                            }`}
+                          >
+                            {pos ? "+" : ""}
+                            {liveAsset.changePercent.toFixed(2)}%
+                          </p>
+                        </div>
+                      ) : (
+                        <span className="text-[11px] font-semibold text-blue-600 shrink-0">
+                          View Live →
+                        </span>
+                      )}
                     </Link>
                   );
                 })}

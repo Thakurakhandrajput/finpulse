@@ -31,6 +31,7 @@ export default function HomePage() {
 
   const [spotlightId, setSpotlightId] = useState("bitcoin");
   const [stockFilter, setStockFilter] = useState<"ALL" | "IN" | "US">("ALL");
+  const [moverTab, setMoverTab] = useState<"gainers" | "losers">("gainers");
 
   const spotlightAsset = useMemo(
     () => allAssets.find((a) => a.id === spotlightId) || crypto[0] || indices[0],
@@ -48,10 +49,16 @@ export default function HomePage() {
   }, [stocks, stockFilter]);
 
   const topMovers = useMemo(() => {
-    return [...stocks, ...crypto]
-      .sort((a, b) => Math.abs(b.changePercent) - Math.abs(a.changePercent))
+    const combined = [...stocks, ...crypto];
+    if (moverTab === "gainers") {
+      return combined
+        .sort((a, b) => b.changePercent - a.changePercent)
+        .slice(0, 5);
+    }
+    return combined
+      .sort((a, b) => a.changePercent - b.changePercent)
       .slice(0, 5);
-  }, [stocks, crypto]);
+  }, [stocks, crypto, moverTab]);
 
   const watchlistAssets = useMemo(() => {
     if (!user) return [crypto[0], stocks[0], stocks[4]].filter(Boolean);
@@ -367,12 +374,31 @@ export default function HomePage() {
               <div className="flex items-center gap-2">
                 <Flame className="w-4 h-4 text-orange-500" />
                 <h2 className="text-sm font-bold text-slate-900">
-                  Top Market Movers
+                  Market Movers
                 </h2>
               </div>
-              <span className="text-[11px] font-medium text-slate-400">
-                24h %
-              </span>
+              <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg">
+                <button
+                  onClick={() => setMoverTab("gainers")}
+                  className={`px-2 py-0.5 text-[11px] font-semibold rounded-md cursor-pointer transition-colors ${
+                    moverTab === "gainers"
+                      ? "bg-white text-emerald-700 shadow-2xs"
+                      : "text-slate-500"
+                  }`}
+                >
+                  Gainers
+                </button>
+                <button
+                  onClick={() => setMoverTab("losers")}
+                  className={`px-2 py-0.5 text-[11px] font-semibold rounded-md cursor-pointer transition-colors ${
+                    moverTab === "losers"
+                      ? "bg-white text-red-700 shadow-2xs"
+                      : "text-slate-500"
+                  }`}
+                >
+                  Losers
+                </button>
+              </div>
             </div>
             <div className="space-y-2.5">
               {topMovers.map((m) => {

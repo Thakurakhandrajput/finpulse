@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { formatCurrency, generateHistoricalSeries } from "@/lib/market-data";
-import { Asset, Timeframe } from "@/types/market";
+import { Asset, PricePoint, Timeframe } from "@/types/market";
 
 interface InteractiveChartProps {
   asset: Asset;
@@ -13,11 +13,38 @@ const TIMEFRAMES: Timeframe[] = ["1D", "1W", "1M", "1Y", "ALL"];
 export function InteractiveChart({ asset }: InteractiveChartProps) {
   const [timeframe, setTimeframe] = useState<Timeframe>("1D");
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [liveSeries, setLiveSeries] = useState<PricePoint[] | null>(null);
+  const [isLiveChart, setIsLiveChart] = useState(false);
 
-  const series = useMemo(
+  const fallbackSeries = useMemo(
     () => generateHistoricalSeries(asset, timeframe),
     [asset, timeframe]
   );
+
+  useEffect(() => {
+    let cancelled = false;
+    setLiveSeries(null);
+    setIsLiveChart(false);
+    fetch(
+      `/api/chart?id=${encodeURIComponent(asset.id)}&symbol=${encodeURIComponent(
+        asset.symbol
+      )}&type=${asset.type}&tf=${timeframe}`
+    )
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        if (Array.isArray(data.points) && data.points.length > 2) {
+          setLiveSeries(data.points);
+          setIsLiveChart(Boolean(data.live));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [asset.id, asset.symbol, asset.type, timeframe]);
+
+  const series = liveSeries ?? fallbackSeries;
 
   const startPrice = series[0]?.price ?? asset.price;
   const endPrice = series[series.length - 1]?.price ?? asset.price;
@@ -109,6 +136,7 @@ export function InteractiveChart({ asset }: InteractiveChartProps) {
           <p className="text-xs text-slate-500 mt-1">
             {activePoint ? activePoint.time : `${timeframe} performance`} •{" "}
             {asset.exchange || "Global"}
+            {isLiveChart && " • Live Chart"}
           </p>
         </div>
 
