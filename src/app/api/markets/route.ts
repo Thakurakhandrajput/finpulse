@@ -4,6 +4,7 @@ import {
   INDICES_DATA,
   STOCKS_DATA,
 } from "@/lib/market-data";
+import { DEFAULT_FX_RATES } from "@/lib/currency";
 import { Asset } from "@/types/market";
 
 interface CoinGeckoMarket {
@@ -16,6 +17,7 @@ interface CoinGeckoMarket {
   high_24h: number;
   low_24h: number;
   circulating_supply: number;
+  ath?: number;
   image: string;
   sparkline_in_7d?: { price: number[] };
 }
@@ -26,6 +28,30 @@ function formatCompact(num: number, prefix = "$"): string {
   if (num >= 1e9) return `${prefix}${(num / 1e9).toFixed(2)}B`;
   if (num >= 1e6) return `${prefix}${(num / 1e6).toFixed(2)}M`;
   return `${prefix}${num.toLocaleString()}`;
+}
+
+async function fetchLiveFxRates(): Promise<Record<string, number>> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3000);
+    const res = await fetch("https://open.er-api.com/v6/latest/USD", {
+      signal: controller.signal,
+      next: { revalidate: 3600 },
+    });
+    clearTimeout(timer);
+    if (!res.ok) return DEFAULT_FX_RATES;
+    const json = await res.json();
+    if (json?.result === "success" && json?.rates) {
+      return {
+        ...DEFAULT_FX_RATES,
+        ...json.rates,
+        USD: 1,
+      };
+    }
+    return DEFAULT_FX_RATES;
+  } catch {
+    return DEFAULT_FX_RATES;
+  }
 }
 
 async function fetchLiveCrypto(): Promise<{ data: Asset[]; live: boolean }> {
@@ -68,11 +94,15 @@ async function fetchLiveCrypto(): Promise<{ data: Asset[]; live: boolean }> {
         marketCap: live.market_cap
           ? formatCompact(live.market_cap, "$")
           : base.marketCap,
+        marketCapUsd: live.market_cap
+          ? Number((live.market_cap / 1e9).toFixed(2))
+          : base.marketCapUsd,
         volume24h: live.total_volume
           ? formatCompact(live.total_volume, "$")
           : base.volume24h,
         dayHigh: live.high_24h ?? base.dayHigh,
         dayLow: live.low_24h ?? base.dayLow,
+        ath: live.ath ?? base.ath,
         image: live.image ?? base.image,
         sparkline: sampledSpark,
       };
@@ -89,17 +119,37 @@ const YAHOO_SYMBOL_MAP: Record<string, string> = {
   sensex: "^BSESN",
   "sp-500": "^GSPC",
   nasdaq: "^IXIC",
+  "ftse-100": "^FTSE",
+  dax: "^GDAXI",
+  "nikkei-225": "^N225",
+  "hang-seng": "^HSI",
   reliance: "RELIANCE.NS",
   tcs: "TCS.NS",
   hdfcbank: "HDFCBANK.NS",
   infy: "INFY.NS",
+  icicibank: "ICICIBANK.NS",
   nvda: "NVDA",
   aapl: "AAPL",
   tsla: "TSLA",
   msft: "MSFT",
+  amzn: "AMZN",
+  googl: "GOOGL",
+  meta: "META",
+  avgo: "AVGO",
+  "brk-b": "BRK-B",
+  lly: "LLY",
+  jpm: "JPM",
+  asml: "ASML",
+  nvo: "NVO",
+  lvmh: "MC.PA",
+  tsm: "TSM",
+  tm: "TM",
+  aramco: "2222.SR",
 };
 
-async function fetchYahooQuote(asset: Asset): Promise<{ asset: Asset; live: boolean }> {
+async function fetchYahooQuote(
+  asset: Asset
+): Promise<{ asset: Asset; live: boolean }> {
   const yahooSym = YAHOO_SYMBOL_MAP[asset.id];
   if (!yahooSym) return { asset, live: false };
 
@@ -158,10 +208,11 @@ async function fetchYahooQuote(asset: Asset): Promise<{ asset: Asset; live: bool
 }
 
 export async function GET() {
-  const [cryptoRes, indicesRes, stocksRes] = await Promise.all([
+  const [cryptoRes, indicesRes, stocksRes, fxRates] = await Promise.all([
     fetchLiveCrypto(),
     Promise.all(INDICES_DATA.map(fetchYahooQuote)),
     Promise.all(STOCKS_DATA.map(fetchYahooQuote)),
+    fetchLiveFxRates(),
   ]);
 
   const anyLiveStocks =
@@ -171,6 +222,7 @@ export async function GET() {
     indices: indicesRes.map((r) => r.asset),
     stocks: stocksRes.map((r) => r.asset),
     crypto: cryptoRes.data,
+    fxRates,
     liveFeeds: {
       crypto: cryptoRes.live,
       stocks: anyLiveStocks,

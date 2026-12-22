@@ -37,10 +37,12 @@ import {
 import {
   Asset,
   AssetComment,
+  DisplayCurrency,
   NewsItem,
   Sentiment,
   UserProfile,
 } from "@/types/market";
+import { DEFAULT_FX_RATES, formatMoney } from "@/lib/currency";
 
 const AVATAR_COLORS = [
   "#2563eb",
@@ -288,6 +290,14 @@ interface AppContextValue {
   lastUpdated: string | null;
   isRefreshing: boolean;
   refreshAll: () => Promise<void>;
+  displayCurrency: DisplayCurrency;
+  setDisplayCurrency: (curr: DisplayCurrency) => void;
+  fxRates: Record<string, number>;
+  formatPrice: (price: number, nativeCurrency: Asset["currency"]) => string;
+  newsCountry: string;
+  newsLanguage: string;
+  newsLoading: boolean;
+  setNewsRegion: (country: string, language: string) => Promise<void>;
   user: UserProfile | null;
   authModalOpen: boolean;
   setAuthModalOpen: (open: boolean) => void;
@@ -319,6 +329,8 @@ const AppContext = createContext<AppContextValue | undefined>(undefined);
 const LOCAL_USER_KEY = "finpulse_active_user_v2";
 const LOCAL_ACCOUNTS_KEY = "finpulse_accounts_v2";
 const LOCAL_COMMENTS_KEY = "finpulse_comments_v2";
+const LOCAL_CURRENCY_KEY = "finpulse_currency_v1";
+const LOCAL_NEWS_REGION_KEY = "finpulse_news_region_v1";
 
 function loadLocalAccounts(): Array<UserProfile & { password: string }> {
   try {
@@ -375,13 +387,34 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
+  const [displayCurrency, setDisplayCurrencyState] =
+    useState<DisplayCurrency>("NATIVE");
+  const [fxRates, setFxRates] =
+    useState<Record<string, number>>(DEFAULT_FX_RATES);
+  const [newsCountry, setNewsCountry] = useState("IN");
+  const [newsLanguage, setNewsLanguage] = useState("en");
+  const [newsLoading, setNewsLoading] = useState(false);
+
   const [user, setUser] = useState<UserProfile | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [comments, setComments] = useState<AssetComment[]>(SEED_COMMENTS);
 
-  // Hydrate local user & comments on mount
+  // Hydrate local user, preferences & comments on mount
   useEffect(() => {
     try {
+      const savedCurr = localStorage.getItem(LOCAL_CURRENCY_KEY);
+      if (savedCurr) {
+        setDisplayCurrencyState(savedCurr as DisplayCurrency);
+      }
+      const savedRegion = localStorage.getItem(LOCAL_NEWS_REGION_KEY);
+      if (savedRegion) {
+        const parsed = JSON.parse(savedRegion) as {
+          country?: string;
+          language?: string;
+        };
+        if (parsed.country) setNewsCountry(parsed.country);
+        if (parsed.language) setNewsLanguage(parsed.language);
+      }
       const savedUser = localStorage.getItem(LOCAL_USER_KEY);
       if (savedUser) {
         setUser(JSON.parse(savedUser));
@@ -468,18 +501,81 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const setDisplayCurrency = useCallback((curr: DisplayCurrency) => {
+    setDisplayCurrencyState(curr);
+    try {
+      localStorage.setItem(LOCAL_CURRENCY_KEY, curr);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const formatPrice = useCallback(
+    (price: number, nativeCurrency: Asset["currency"]) => {
+      return formatMoney(price, nativeCurrency, displayCurrency, fxRates);
+    },
+    [displayCurrency, fxRates]
+  );
+
+  const fetchNewsForRegion = useCallback(
+    async (country: string, lang: string) => {
+      setNewsLoading(true);
+      try {
+        const newsRes = await fetch(
+          `/api/news?country=${encodeURIComponent(
+            country
+          )}&lang=${encodeURIComponent(lang)}`
+        );
+        if (newsRes.ok) {
+          const nData = await newsRes.json();
+          if (Array.isArray(nData.news) && nData.news.length > 0) {
+            setNews(nData.news);
+          }
+          setLiveFeeds((prev) => ({ ...prev, news: Boolean(nData.live) }));
+        }
+      } catch {
+        // ignore
+      } finally {
+        setNewsLoading(false);
+      }
+    },
+    []
+  );
+
+  const setNewsRegion = useCallback(
+    async (country: string, language: string) => {
+      setNewsCountry(country);
+      setNewsLanguage(language);
+      try {
+        localStorage.setItem(
+          LOCAL_NEWS_REGION_KEY,
+          JSON.stringify({ country, language })
+        );
+      } catch {
+        // ignore
+      }
+      await fetchNewsForRegion(country, language);
+    },
+    [fetchNewsForRegion]
+  );
+
   const refreshAll = useCallback(async () => {
     setIsRefreshing(true);
     try {
       const [mktRes, newsRes] = await Promise.all([
         fetch("/api/markets"),
-        fetch("/api/news"),
+        fetch(
+          `/api/news?country=${encodeURIComponent(
+            newsCountry
+          )}&lang=${encodeURIComponent(newsLanguage)}`
+        ),
       ]);
       if (mktRes.ok) {
         const mkt = await mktRes.json();
         if (Array.isArray(mkt.indices)) setIndices(mkt.indices);
         if (Array.isArray(mkt.stocks)) setStocks(mkt.stocks);
         if (Array.isArray(mkt.crypto)) setCrypto(mkt.crypto);
+        if (mkt.fxRates) setFxRates(mkt.fxRates);
         setLiveFeeds((prev) => ({
           ...prev,
           crypto: Boolean(mkt.liveFeeds?.crypto),
@@ -499,7 +595,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setIsRefreshing(false);
     }
-  }, []);
+  }, [newsCountry, newsLanguage]);
 
   useEffect(() => {
     refreshAll();
@@ -868,6 +964,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         lastUpdated,
         isRefreshing,
         refreshAll,
+        displayCurrency,
+        setDisplayCurrency,
+        fxRates,
+        formatPrice,
+        newsCountry,
+        newsLanguage,
+        newsLoading,
+        setNewsRegion,
         user,
         authModalOpen,
         setAuthModalOpen,

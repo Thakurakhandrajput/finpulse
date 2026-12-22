@@ -1,7 +1,14 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { Clock, ExternalLink, Newspaper } from "lucide-react";
+import {
+  Clock,
+  ExternalLink,
+  Globe2,
+  Languages,
+  Loader2,
+  Newspaper,
+} from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { NewsItem } from "@/types/market";
 
@@ -12,6 +19,30 @@ const CATEGORIES: Array<"All" | NewsItem["category"]> = [
   "Crypto",
   "Economy",
   "Tech",
+];
+
+const NEWS_LOCATIONS = [
+  { code: "IN", label: "🇮🇳 India" },
+  { code: "US", label: "🇺🇸 United States" },
+  { code: "GB", label: "🇬🇧 United Kingdom" },
+  { code: "AE", label: "🇦🇪 UAE" },
+  { code: "JP", label: "🇯🇵 Japan" },
+  { code: "DE", label: "🇩🇪 Germany" },
+  { code: "SG", label: "🇸🇬 Singapore" },
+  { code: "AU", label: "🇦🇺 Australia" },
+  { code: "FR", label: "🇫🇷 France" },
+  { code: "ES", label: "🇪🇸 Spain" },
+  { code: "GLOBAL", label: "🌐 Global" },
+];
+
+const NEWS_LANGUAGES = [
+  { code: "en", label: "English" },
+  { code: "hi", label: "हिन्दी (Hindi)" },
+  { code: "ja", label: "日本語 (Japanese)" },
+  { code: "de", label: "Deutsch (German)" },
+  { code: "ar", label: "العربية (Arabic)" },
+  { code: "fr", label: "Français (French)" },
+  { code: "es", label: "Español (Spanish)" },
 ];
 
 function timeAgo(iso: string, nowMs: number | null): string {
@@ -38,8 +69,11 @@ const CATEGORY_STYLE: Record<NewsItem["category"], string> = {
 };
 
 export function NewsSection() {
-  const { news } = useApp();
-  const [activeCat, setActiveCat] = useState<"All" | NewsItem["category"]>("All");
+  const { news, newsCountry, newsLanguage, newsLoading, setNewsRegion } =
+    useApp();
+  const [activeCat, setActiveCat] = useState<"All" | NewsItem["category"]>(
+    "All"
+  );
   const [nowMs, setNowMs] = useState<number | null>(null);
 
   useEffect(() => {
@@ -52,37 +86,77 @@ export function NewsSection() {
   }, [news, activeCat]);
 
   return (
-    <section id="news" className="scroll-mt-20">
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+    <section id="news" className="scroll-mt-20 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
             <Newspaper className="w-4 h-4" />
           </div>
           <div>
             <h2 className="text-lg font-bold text-slate-900">
-              Aggregated Market News
+              Location & Language Market News
             </h2>
             <p className="text-xs text-slate-500">
-              Live headlines curated from external financial & crypto publishers
+              Native regional headlines fetched directly by country & language (not translated)
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 w-full sm:w-auto">
-          {CATEGORIES.map((cat) => (
-            <button
-              key={cat}
-              onClick={() => setActiveCat(cat)}
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                activeCat === cat
-                  ? "bg-slate-900 text-white"
-                  : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
-              }`}
+        {/* Location & Language Selectors */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex items-center">
+            <Globe2 className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 pointer-events-none" />
+            <select
+              aria-label="News Location"
+              value={newsCountry}
+              onChange={(e) => setNewsRegion(e.target.value, newsLanguage)}
+              className="pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:border-blue-500 cursor-pointer"
             >
-              {cat}
-            </button>
-          ))}
+              {NEWS_LOCATIONS.map((loc) => (
+                <option key={loc.code} value={loc.code}>
+                  {loc.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="relative flex items-center">
+            <Languages className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 pointer-events-none" />
+            <select
+              aria-label="News Language"
+              value={newsLanguage}
+              onChange={(e) => setNewsRegion(newsCountry, e.target.value)}
+              className="pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:border-blue-500 cursor-pointer"
+            >
+              {NEWS_LANGUAGES.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {newsLoading && (
+            <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
+          )}
         </div>
+      </div>
+
+      {/* Category Pills */}
+      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+        {CATEGORIES.map((cat) => (
+          <button
+            key={cat}
+            onClick={() => setActiveCat(cat)}
+            className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+              activeCat === cat
+                ? "bg-slate-900 text-white"
+                : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+            }`}
+          >
+            {cat}
+          </button>
+        ))}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

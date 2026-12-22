@@ -7,16 +7,18 @@ import {
   Bitcoin,
   Flame,
   MessageSquare,
+  Sparkles,
   Star,
   TrendingDown,
   TrendingUp,
+  Trophy,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
-import { formatCurrency } from "@/lib/market-data";
 import { Sparkline } from "@/components/Sparkline";
 import { InteractiveChart } from "@/components/InteractiveChart";
 import { NewsSection } from "@/components/NewsSection";
-import { Asset } from "@/types/market";
+import { AdBanner } from "@/components/AdBanner";
+import { Asset, MarketRegion } from "@/types/market";
 
 export default function HomePage() {
   const {
@@ -27,10 +29,11 @@ export default function HomePage() {
     user,
     toggleWatchlist,
     getCommentsForAsset,
+    formatPrice,
   } = useApp();
 
   const [spotlightId, setSpotlightId] = useState("bitcoin");
-  const [stockFilter, setStockFilter] = useState<"ALL" | "IN" | "US">("ALL");
+  const [stockFilter, setStockFilter] = useState<"ALL" | MarketRegion>("ALL");
   const [moverTab, setMoverTab] = useState<"gainers" | "losers">("gainers");
 
   const spotlightAsset = useMemo(
@@ -39,13 +42,8 @@ export default function HomePage() {
   );
 
   const filteredStocks = useMemo(() => {
-    if (stockFilter === "IN") {
-      return stocks.filter((s) => s.currency === "INR");
-    }
-    if (stockFilter === "US") {
-      return stocks.filter((s) => s.currency === "USD");
-    }
-    return stocks;
+    if (stockFilter === "ALL") return stocks;
+    return stocks.filter((s) => s.region === stockFilter);
   }, [stocks, stockFilter]);
 
   const topMovers = useMemo(() => {
@@ -107,7 +105,7 @@ export default function HomePage() {
         <div className="text-right shrink-0">
           <Link href={`/asset/${asset.id}`} className="block">
             <p className="text-sm font-bold font-mono text-slate-900">
-              {formatCurrency(asset.price, asset.currency)}
+              {formatPrice(asset.price, asset.currency)}
             </p>
             <p
               className={`text-xs font-semibold ${
@@ -183,7 +181,7 @@ export default function HomePage() {
 
         <td className="py-3.5 px-3 text-right font-mono text-sm font-semibold text-slate-900 whitespace-nowrap">
           <Link href={`/asset/${asset.id}`}>
-            {formatCurrency(asset.price, asset.currency)}
+            {formatPrice(asset.price, asset.currency)}
           </Link>
         </td>
 
@@ -267,7 +265,7 @@ export default function HomePage() {
             >
               <span className="font-bold text-slate-900">{t.symbol}</span>
               <span className="font-mono text-slate-700">
-                {formatCurrency(t.price, t.currency)}
+                {formatPrice(t.price, t.currency)}
               </span>
               <span
                 className={`font-semibold ${
@@ -281,6 +279,40 @@ export default function HomePage() {
           );
         })}
       </div>
+
+      {/* Hero Banner */}
+      <section className="rounded-3xl bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 text-white p-5 sm:p-7 shadow-lg border border-slate-800/80 flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
+        <div className="space-y-2 max-w-2xl">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/10 text-[11px] font-semibold text-blue-200">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            Live Global Equities • Crypto • Multi-Currency • AI Research
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+            Global Markets, Wealth Rankings &{" "}
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-emerald-400">
+              AI Insights
+            </span>
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            Track India, US, Europe & Asia stocks, top cryptocurrencies, real-time richest companies & billionaires, and native local-language market news.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <Link
+            href="/rankings"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold transition-colors"
+          >
+            <Trophy className="w-4 h-4" /> Rankings
+          </Link>
+          <Link
+            href="/ai"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold transition-colors"
+          >
+            <Sparkles className="w-4 h-4" /> Ask FinPulse AI
+          </Link>
+        </div>
+      </section>
 
       {/* Market Indices Strip */}
       <section aria-label="Market Indices">
@@ -303,7 +335,7 @@ export default function HomePage() {
                     </span>
                   </div>
                   <p className="text-sm sm:text-lg font-bold text-slate-900 mt-0.5 font-mono truncate">
-                    {formatCurrency(idx.price, idx.currency)}
+                    {formatPrice(idx.price, idx.currency)}
                   </p>
                   <p
                     className={`text-[11px] sm:text-xs font-semibold mt-0.5 ${
@@ -427,7 +459,7 @@ export default function HomePage() {
                     </div>
                     <div className="text-right shrink-0">
                       <p className="text-xs font-bold font-mono text-slate-900">
-                        {formatCurrency(m.price, m.currency)}
+                        {formatPrice(m.price, m.currency)}
                       </p>
                       <p
                         className={`text-[11px] font-semibold ${
@@ -478,7 +510,7 @@ export default function HomePage() {
                       </span>
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-mono text-slate-700">
-                          {formatCurrency(w.price, w.currency)}
+                          {formatPrice(w.price, w.currency)}
                         </span>
                         <span
                           className={`text-[11px] font-semibold ${
@@ -495,8 +527,55 @@ export default function HomePage() {
               )}
             </div>
           </div>
+
+          <AdBanner variant="sidebar" adIndex={3} />
         </div>
       </section>
+
+      {/* Quick Intelligence Strip: Rankings + AI Advisor */}
+      <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <Link
+          href="/rankings"
+          className="group bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 hover:border-amber-300 hover:shadow-sm transition-all flex items-center justify-between gap-4"
+        >
+          <div className="flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+              <Trophy className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-sm sm:text-base font-extrabold text-slate-900 group-hover:text-blue-600">
+                Richest Companies, Billionaires & Sector Leaders
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Top global market caps, Forbes-style billionaires & #1 company in every sector
+              </p>
+            </div>
+          </div>
+          <ArrowUpRight className="w-5 h-5 text-slate-400 group-hover:text-blue-600 shrink-0" />
+        </Link>
+
+        <Link
+          href="/ai"
+          className="group bg-gradient-to-r from-indigo-600 to-blue-600 rounded-2xl p-4 sm:p-5 text-white hover:shadow-md transition-all flex items-center justify-between gap-4"
+        >
+          <div className="flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center shrink-0">
+              <Sparkles className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-sm sm:text-base font-extrabold">
+                FinPulse AI — Investment Q&A
+              </h3>
+              <p className="text-xs text-blue-100 mt-0.5">
+                Ask about any global stock, crypto comparison, P/E, or portfolio strategy
+              </p>
+            </div>
+          </div>
+          <ArrowUpRight className="w-5 h-5 text-white/80 group-hover:translate-x-0.5 transition-transform shrink-0" />
+        </Link>
+      </section>
+
+      <AdBanner variant="leaderboard" />
 
       {/* Stocks Section */}
       <section id="stocks" className="scroll-mt-20">
@@ -507,7 +586,7 @@ export default function HomePage() {
             </div>
             <div>
               <h2 className="text-lg font-bold text-slate-900">
-                Stocks & Equities
+                Global Stocks & Equities
               </h2>
               <p className="text-xs text-slate-500">
                 Click any stock for full fundamentals, interactive chart &
@@ -516,16 +595,18 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 bg-white border border-slate-200 p-1 rounded-xl">
+          <div className="flex items-center gap-1 bg-white border border-slate-200 p-1 rounded-xl overflow-x-auto max-w-full">
             {[
-              { id: "ALL" as const, label: "All" },
-              { id: "IN" as const, label: "India (NSE)" },
-              { id: "US" as const, label: "US Markets" },
+              { id: "ALL" as const, label: "All Global" },
+              { id: "India" as const, label: "India" },
+              { id: "US" as const, label: "US" },
+              { id: "Europe" as const, label: "Europe" },
+              { id: "Asia" as const, label: "Asia" },
             ].map((f) => (
               <button
                 key={f.id}
                 onClick={() => setStockFilter(f.id)}
-                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   stockFilter === f.id
                     ? "bg-slate-900 text-white"
                     : "text-slate-600 hover:text-slate-900"
@@ -565,8 +646,12 @@ export default function HomePage() {
               <tbody>{filteredStocks.map(renderAssetRow)}</tbody>
             </table>
           </div>
+
+          <AdBanner variant="sidebar" adIndex={3} />
         </div>
       </section>
+
+      <AdBanner variant="inline" adIndex={4} />
 
       {/* Crypto Section */}
       <section id="crypto" className="scroll-mt-20">
@@ -612,8 +697,12 @@ export default function HomePage() {
               <tbody>{crypto.map(renderAssetRow)}</tbody>
             </table>
           </div>
+
+          <AdBanner variant="sidebar" adIndex={3} />
         </div>
       </section>
+
+      <AdBanner variant="inline" />
 
       {/* Aggregated News Section */}
       <NewsSection />

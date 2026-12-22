@@ -5,8 +5,11 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
   ArrowLeft,
+  Award,
   Building2,
+  CheckCircle2,
   ExternalLink,
+  Globe,
   Info,
   Loader2,
   MessageSquare,
@@ -14,14 +17,14 @@ import {
   Star,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
-import { formatCurrency } from "@/lib/market-data";
 import { InteractiveChart } from "@/components/InteractiveChart";
 import { CommentSection } from "@/components/CommentSection";
+import { AdBanner } from "@/components/AdBanner";
 import { Asset } from "@/types/market";
 
 export default function AssetDetailPage() {
   const params = useParams<{ id: string }>();
-  const { allAssets, news, user, toggleWatchlist } = useApp();
+  const { allAssets, news, user, toggleWatchlist, formatPrice } = useApp();
   const decodedId = decodeURIComponent(params.id || "");
 
   const localAsset = useMemo(
@@ -75,7 +78,7 @@ export default function AssetDetailPage() {
       <div className="max-w-4xl mx-auto px-4 py-20 text-center">
         <Loader2 className="w-8 h-8 animate-spin text-blue-600 mx-auto mb-3" />
         <p className="text-sm text-slate-500">
-          Fetching live market quote & chart...
+          Fetching live market quote & fundamentals...
         </p>
       </div>
     );
@@ -102,11 +105,34 @@ export default function AssetDetailPage() {
 
   const inWatchlist = user?.watchlist.includes(asset.id);
 
+  const dayPct =
+    asset.dayHigh > asset.dayLow
+      ? Math.min(
+          100,
+          Math.max(
+            0,
+            ((asset.price - asset.dayLow) / (asset.dayHigh - asset.dayLow)) * 100
+          )
+        )
+      : 50;
+
+  const w52Pct =
+    asset.high52w > asset.low52w
+      ? Math.min(
+          100,
+          Math.max(
+            0,
+            ((asset.price - asset.low52w) / (asset.high52w - asset.low52w)) *
+              100
+          )
+        )
+      : 50;
+
   const stats = [
-    { label: "Day High", value: formatCurrency(asset.dayHigh, asset.currency) },
-    { label: "Day Low", value: formatCurrency(asset.dayLow, asset.currency) },
-    { label: "52W High", value: formatCurrency(asset.high52w, asset.currency) },
-    { label: "52W Low", value: formatCurrency(asset.low52w, asset.currency) },
+    { label: "Day High", value: formatPrice(asset.dayHigh, asset.currency) },
+    { label: "Day Low", value: formatPrice(asset.dayLow, asset.currency) },
+    { label: "52W High", value: formatPrice(asset.high52w, asset.currency) },
+    { label: "52W Low", value: formatPrice(asset.low52w, asset.currency) },
     ...(asset.marketCap
       ? [{ label: "Market Cap", value: asset.marketCap }]
       : []),
@@ -116,11 +142,26 @@ export default function AssetDetailPage() {
     ...(asset.peRatio !== undefined
       ? [{ label: "P/E Ratio", value: String(asset.peRatio) }]
       : []),
+    ...(asset.eps ? [{ label: "EPS (TTM)", value: asset.eps }] : []),
+    ...(asset.beta !== undefined
+      ? [{ label: "Beta (5Y)", value: String(asset.beta) }]
+      : []),
     ...(asset.dividendYield
       ? [{ label: "Dividend Yield", value: asset.dividendYield }]
       : []),
+    ...(asset.revenue ? [{ label: "Revenue (TTM)", value: asset.revenue }] : []),
+    ...(asset.profitMargin
+      ? [{ label: "Profit Margin", value: asset.profitMargin }]
+      : []),
+    ...(asset.roe ? [{ label: "Return on Equity", value: asset.roe }] : []),
     ...(asset.circulatingSupply
       ? [{ label: "Circulating Supply", value: asset.circulatingSupply }]
+      : []),
+    ...(asset.maxSupply
+      ? [{ label: "Max Supply", value: asset.maxSupply }]
+      : []),
+    ...(asset.ath !== undefined
+      ? [{ label: "All-Time High", value: formatPrice(asset.ath, asset.currency) }]
       : []),
   ];
 
@@ -183,29 +224,44 @@ export default function AssetDetailPage() {
       </div>
 
       {/* Asset Header */}
-      <div className="flex flex-wrap items-center gap-4">
-        <div
-          className="w-12 h-12 rounded-2xl text-white text-base font-bold flex items-center justify-center shadow-xs"
-          style={{ backgroundColor: asset.logoColor }}
-        >
-          {asset.symbol.replace(".NS", "").slice(0, 3)}
-        </div>
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-extrabold text-slate-900">
-              {asset.name}
-            </h1>
-            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700">
-              {asset.symbol}
-            </span>
-            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 uppercase">
-              {asset.exchange || asset.type}
-            </span>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <div
+            className="w-12 h-12 rounded-2xl text-white text-base font-bold flex items-center justify-center shadow-xs"
+            style={{ backgroundColor: asset.logoColor }}
+          >
+            {asset.symbol.replace(".NS", "").slice(0, 3)}
           </div>
-          <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-1.5">
-            <Building2 className="w-3.5 h-3.5" />
-            {asset.sector}
-          </p>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-extrabold text-slate-900">
+                {asset.name}
+              </h1>
+              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700">
+                {asset.symbol}
+              </span>
+              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 uppercase">
+                {asset.exchange || asset.type}
+              </span>
+              {asset.analystRating && (
+                <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  <Award className="w-3 h-3" /> {asset.analystRating}
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1">
+                <Building2 className="w-3.5 h-3.5" />
+                {asset.sector}
+              </span>
+              {asset.country && (
+                <span className="inline-flex items-center gap-1">
+                  <Globe className="w-3.5 h-3.5" />
+                  {asset.country}
+                </span>
+              )}
+            </p>
+          </div>
         </div>
       </div>
 
@@ -214,12 +270,47 @@ export default function AssetDetailPage() {
         <div className="lg:col-span-2 space-y-6">
           <InteractiveChart asset={asset} />
 
-          {/* Key Stats */}
+          {/* Trading Range Bars */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs grid grid-cols-1 sm:grid-cols-2 gap-5">
+            <div>
+              <div className="flex items-center justify-between text-xs font-semibold text-slate-600 mb-2">
+                <span>Day&apos;s Range</span>
+                <span className="font-mono text-slate-900">
+                  {formatPrice(asset.dayLow, asset.currency)} –{" "}
+                  {formatPrice(asset.dayHigh, asset.currency)}
+                </span>
+              </div>
+              <div className="h-2 rounded-full bg-slate-100 relative overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-blue-600"
+                  style={{ width: `${dayPct}%` }}
+                />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between text-xs font-semibold text-slate-600 mb-2">
+                <span>52-Week Range</span>
+                <span className="font-mono text-slate-900">
+                  {formatPrice(asset.low52w, asset.currency)} –{" "}
+                  {formatPrice(asset.high52w, asset.currency)}
+                </span>
+              </div>
+              <div className="h-2 rounded-full bg-slate-100 relative overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-emerald-600"
+                  style={{ width: `${w52Pct}%` }}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Key Stats & Fundamentals */}
           <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-xs">
             <h2 className="text-base font-bold text-slate-900 mb-4">
-              Key Statistics & Fundamentals
+              Key Statistics, Valuation & Fundamentals
             </h2>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5">
               {stats.map((st) => (
                 <div
                   key={st.label}
@@ -228,7 +319,7 @@ export default function AssetDetailPage() {
                   <p className="text-[11px] font-medium text-slate-500">
                     {st.label}
                   </p>
-                  <p className="text-sm font-bold text-slate-900 mt-0.5 font-mono">
+                  <p className="text-sm font-bold text-slate-900 mt-0.5 font-mono truncate">
                     {st.value}
                   </p>
                 </div>
@@ -242,19 +333,71 @@ export default function AssetDetailPage() {
           </div>
         </div>
 
-        {/* Right Column: About + Related News */}
-        <div className="space-y-6">
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
-            <div className="flex items-center gap-2 mb-3">
-              <Info className="w-4 h-4 text-blue-600" />
-              <h2 className="text-sm font-bold text-slate-900">
-                About {asset.symbol}
-              </h2>
+        {/* Right Column: Profile, Highlights, Ad, Related News */}
+        <div className="space-y-5">
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+            <div>
+              <div className="flex items-center gap-2 mb-2.5">
+                <Info className="w-4 h-4 text-blue-600" />
+                <h2 className="text-sm font-bold text-slate-900">
+                  About {asset.symbol}
+                </h2>
+              </div>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                {asset.description}
+              </p>
             </div>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              {asset.description}
-            </p>
+
+            {(asset.ceo || asset.headquarters || asset.founded) && (
+              <div className="pt-3 border-t border-slate-100 space-y-2 text-xs">
+                {asset.ceo && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">CEO / Leader</span>
+                    <span className="font-semibold text-slate-900">
+                      {asset.ceo}
+                    </span>
+                  </div>
+                )}
+                {asset.headquarters && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Headquarters</span>
+                    <span className="font-semibold text-slate-900">
+                      {asset.headquarters}
+                    </span>
+                  </div>
+                )}
+                {asset.founded && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Founded</span>
+                    <span className="font-semibold text-slate-900">
+                      {asset.founded}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {asset.keyHighlights && asset.keyHighlights.length > 0 && (
+              <div className="pt-3 border-t border-slate-100">
+                <h3 className="text-xs font-bold text-slate-900 mb-2">
+                  Key Highlights
+                </h3>
+                <ul className="space-y-1.5">
+                  {asset.keyHighlights.map((h) => (
+                    <li
+                      key={h}
+                      className="flex items-start gap-2 text-xs text-slate-600"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                      <span>{h}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
+
+          <AdBanner variant="sidebar" />
 
           <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
             <h2 className="text-sm font-bold text-slate-900 mb-3">

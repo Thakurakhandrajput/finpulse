@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { formatCurrency, generateHistoricalSeries } from "@/lib/market-data";
+import { generateHistoricalSeries } from "@/lib/market-data";
+import { useApp } from "@/context/AppContext";
 import { Asset, PricePoint, Timeframe } from "@/types/market";
 
 interface InteractiveChartProps {
@@ -11,6 +12,7 @@ interface InteractiveChartProps {
 const TIMEFRAMES: Timeframe[] = ["1D", "1W", "1M", "1Y", "ALL"];
 
 export function InteractiveChart({ asset }: InteractiveChartProps) {
+  const { formatPrice } = useApp();
   const [timeframe, setTimeframe] = useState<Timeframe>("1D");
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const [liveSeries, setLiveSeries] = useState<PricePoint[] | null>(null);
@@ -118,7 +120,7 @@ export function InteractiveChart({ asset }: InteractiveChartProps) {
         <div>
           <div className="flex items-baseline gap-2.5">
             <span className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-              {formatCurrency(displayPrice, asset.currency)}
+              {formatPrice(displayPrice, asset.currency)}
             </span>
             <span
               className={`text-sm font-semibold px-2 py-0.5 rounded-full ${
